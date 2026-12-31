@@ -237,7 +237,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** every line and beat is in a shot; a shot without an end state is refused; lengths follow 0.20 / 0.18 / 0.30 s; a wordless page gives shots of 1.6 to 4 s; 40 spoken words in one panel split into shots; tier A is never chosen while Kaggle is off; neighbouring shots of one subject differ in size or angle.
 
-### - [ ] Task 17: Art preparation
+### - [x] Task 17: Art preparation
 
 **Files:** `art/clean.py`, `art/extend.py`, `art/cutout.py`, `art/layers.py`; test `test_art.py`
 
@@ -248,7 +248,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests (`models`):** pixels outside the mask are identical; OCR finds no text in cleaned areas; extended art keeps the original box exact except the seam; a cut-out score under the limit gives a shot without a cut-out; peak memory stays under 2.5 GB.
 
-### - [ ] Task 18: Animate stage
+### - [x] Task 18: Animate stage
 
 **Files:** `animate/stage.py`; test `test_animate.py`
 
@@ -280,7 +280,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** film length is the sum of shot frames, exactly; subtitles start within 100 ms of the voice; at most two lines of 42 letters; `personal-use` prints the warning and records it; the old film stays if the new one fails.
 
-### - [ ] Task 22: Checks and contact sheet
+### - [x] Task 22: Checks and contact sheet
 
 **Files:** `check.py`, `listen.py`, `contact.py`, `vendor/mangaanime/video_metrics.py`; test `test_check.py`
 
@@ -288,7 +288,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** planted faults are all found: a black shot, a frozen shot, a missing line, a Japanese line, a swapped line, a late subtitle, a halo, leftover lettering. A check that crashes gives `unchecked`, and the film is not called good. (`models`) A Hindi sample is not detected as English.
 
-### - [ ] Task 23: One command, health check, whole film, then **STOP**
+### - [x] Task 23: One command, health check, whole film, then **STOP**
 
 **Files:** `cli.py`, `doctor.py`, `tests/test_e2e.py`, `PROGRESS.md`
 

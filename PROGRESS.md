@@ -8,19 +8,26 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 - Foundation (Tasks 1 to 3): tools, safety rules, stage cache, one heavy program at a time, drawn test pages, and the answers for Pepper&Carrot episode 14 in three languages.
 - M0 (Tasks 4 to 9): Blender launcher, eight templates, tier C with the skill's `render.py`, three shots in both tiers. Numbers and findings: `docs/M0-REPORT.md`.
 - Independent review of M0: 11 findings, 10 corrected with tests, 1 small one open (very large scans, for Tasks 10 and 17).
-- M1 approved on 2026-12-31 ("Start with Blender"): Tasks 10 to 23, then stop for the first film. Tasks 10 to 15 and 19 are done.
+- M1 (Tasks 10 to 23), approved on 2026-12-31 ("Start with Blender"): pages in, film out, with `ac make` and `ac run`.
+- First film: `projects/the-dragon-s-tooth/out/the-dragon-s-tooth.mp4` (Pepper&Carrot 14, English): 16 panels, 24 shots, all in Blender, 32 lines, 1:28 minutes, 1080p. All checks pass: loudness -14.2 LUFS, 2.8 % of the words heard differently, subtitles at most 17 ms off.
+- Independent review of M1: 3 serious and 10 important findings and 2 smaller ones corrected with tests, together with 3 faults found on the way. The rest is listed under "Known limits".
 
 ## Now
 
-- Branch `m1-first-film`, not merged, not pushed. The code of all M1 tasks is written. Open: finish the art of the film, animate it, look at every shot, the slow tests, the independent review.
-- Film project: `projects/the-dragon-s-tooth` (Pepper&Carrot 14, English): 16 panels, 32 lines, 52.6 s of speech.
+- **Stopped after M1.** The user watches the film first. Branch `m1-first-film`, not merged, not pushed.
 
 ## Next
 
-1. Art of the film with the last corrections (panel 2: Cumin's body), then look at all 16 panels and at `shots.yaml`.
-2. `.\ac.cmd run the-dragon-s-tooth --yes`: animate, mix, edit, check. Look at frames of every shot.
-3. Slow groups: `.\ac.cmd test blender`, `models`, `e2e`.
-4. One independent review against `SPEC.md`, one round of corrections, then **stop** for the user.
+1. The user's remarks on the film.
+2. M2 (Tasks 24 to 27) only after a new yes: review page, strips and right-to-left, Japanese and Korean, the other readers.
+
+## Known limits
+
+- Without a reader's notes figures do not move by themselves, and tall panels are only travelled from top to bottom.
+- Figures that cannot be cut out cleanly move as soft patches. Voices change their speed with the emotion, not their tone.
+- About 12 minutes of art and 14 minutes of rendering for these 16 panels on this laptop.
+- Small faults left open: names in capitals ignore the glossary's pronunciation; 16-bit grey PNGs turn white; FFmpeg is not ended with the app while mixing or editing; a comic without words made with `--no-music` fails the loudness check.
+- An Ollama address on another computer would get the pages without asking. Close this before hosted readers are used (M2).
 
 ## Decisions
 
@@ -36,3 +43,6 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 | 2026-12-31 | Tier C ignores depth maps: its ground is one flat picture |
 | 2026-12-31 | M1: Blender is the main tier, `render.py` stays the fallback |
 | 2026-12-31 | Voices and art come before the shot plan: speech sets the length, and the plan must know which figures came loose |
+| 2026-12-31 | Numbers alone are not spoken but listed; the English gate stays strict |
+| 2026-12-31 | A line fails above 20 % wrong words; lines of up to three words only when something else is heard |
+| 2026-12-31 | Corrections go into `edits/`. A result changed by hand is kept as `<name>.changed.json` |
