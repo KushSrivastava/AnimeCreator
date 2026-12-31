@@ -1,0 +1,137 @@
+"""The stage cache: skip what is unchanged, mark what is stale, never lose a correction."""
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+from animecreator import files, stages
+from animecreator.errors import AppError
+from animecreator.stages import Stage
+
+
+@dataclass
+class Project:
+    folder: Path
+    settings: dict = field(default_factory=dict)
+
+
+@pytest.fixture
+def project(tmp_path):
+    folder = tmp_path / "my [манга] 日本 test"
+    files.write_json(folder / "pages.json", ["hello", "world"])
+    return Project(folder, {"case": "upper", "tone": "dark"})
+
+
+@pytest.fixture
+def ran(monkeypatch):
+    """Two tiny stages: `read` makes texts from the pages, `script` joins them."""
+    calls = []
+
+    def read(project):
+        calls.append("read")
+        change = getattr(str, project.settings["case"])
+        words = files.read_json(project.folder / "pages.json")
+        files.write_json(project.folder / "read.json",
+                         {"texts": [{"id": f"t_{word}", "text": change(word), "kind": "speech"} for word in words]})
+
+    def script(project):
+        calls.append("script")
+        texts = stages.effective(project, "read")["texts"]
+        files.write_json(project.folder / "script.json", {"line": " ".join(t["text"] for t in texts)})
+
+    monkeypatch.setattr(stages, "STAGES", {s.name: s for s in (
+        Stage("read", 1, inputs=("pages.json",), settings=("case",), outputs=("read.json",), run=read, check=lambda p: []),
+        Stage("script", 1, inputs=("read.json",), outputs=("script.json",), run=script, check=lambda p: []))})
+    return calls
+
+
+def both(project, **options):
+    return [stages.run(project, name, **options).status for name in ("read", "script")]
+
+
+def test_unchanged_inputs_are_skipped(project, ran):
+    assert both(project) == ["done", "done"]
+    assert both(project) == ["skipped", "skipped"]
+    assert ran == ["read", "script"]
+
+
+def test_a_setting_that_no_stage_uses_changes_nothing(project, ran):
+    both(project)
+    project.settings["tone"] = "light"
+    assert both(project) == ["skipped", "skipped"]
+
+
+def test_changed_setting_makes_the_next_stages_stale(project, ran):
+    both(project)
+    project.settings["case"] = "lower"
+    assert {name: s.status for name, s in stages.status(project).items()} == {"read": "stale", "script": "stale"}
+    assert both(project) == ["done", "done"]
+    assert files.read_json(project.folder / "script.json") == {"line": "hello world"}
+
+
+def test_a_deleted_result_is_made_again(project, ran):
+    both(project)
+    (project.folder / "read.json").unlink()
+    assert stages.run(project, "read").status == "done"
+
+
+def test_an_edit_survives_a_forced_rerun_and_reaches_the_next_stage(project, ran):
+    both(project)
+    files.write_json(project.folder / "edits/read.json", {"texts": {"t_hello": {"text": "Bye"}}})
+    assert stages.status(project)["script"].status == "stale"
+    stages.run(project, "read", force=True)
+    stages.run(project, "script")
+    first = stages.effective(project, "read")["texts"][0]
+    assert first == {"id": "t_hello", "text": "Bye", "kind": "speech"}
+    assert files.read_json(project.folder / "read.json")["texts"][0]["text"] == "HELLO"
+    assert files.read_json(project.folder / "script.json") == {"line": "Bye WORLD"}
+
+
+def test_an_edit_for_a_missing_id_is_reported(project, ran):
+    both(project)
+    files.write_json(project.folder / "edits/read.json", {"texts": {"t_gone": {"text": "?"}, "t_world": {"kind": "sfx"}}})
+    assert stages.orphans(project, "read") == ["texts/t_gone"]
+    assert stages.effective(project, "read")["texts"][1]["kind"] == "sfx"
+
+
+def with_run(monkeypatch, run, check=lambda p: []):
+    monkeypatch.setattr(stages, "STAGES", {"x": Stage("x", 1, inputs=(), outputs=(), run=run, check=check)})
+
+
+def test_a_failure_is_kept_with_its_next_step(project, monkeypatch):
+    def fail(project):
+        raise AppError("disk_full", "The disk is full.", "Free 2 GB and run again.", retry=True)
+
+    with_run(monkeypatch, fail)
+    result = stages.run(project, "x")
+    assert result.status == "failed"
+    assert result.error == {"code": "disk_full", "message": "The disk is full.", "next_step": "Free 2 GB and run again.", "retry": True}
+    assert stages.status(project)["x"].error["code"] == "disk_full"
+
+
+def test_an_unexpected_error_is_a_failure_with_a_log(project, monkeypatch):
+    with_run(monkeypatch, lambda p: 1 / 0)
+    result = stages.run(project, "x")
+    assert result.status == "failed" and result.error["code"] == "unexpected"
+    assert "ZeroDivisionError" in (project.folder / "state/x.log").read_text(encoding="utf-8")
+
+
+def test_waiting_for_a_person_is_not_a_failure(project, monkeypatch):
+    def ask(project):
+        raise stages.Waiting("Two lines have no English yet.")
+
+    with_run(monkeypatch, ask)
+    result = stages.run(project, "x")
+    assert (result.status, result.error["message"]) == ("waiting", "Two lines have no English yet.")
+
+
+def test_a_check_that_could_not_run_is_unchecked_not_ok(project, monkeypatch):
+    with_run(monkeypatch, lambda p: None, check=lambda p: None)
+    assert stages.run(project, "x").status == "unchecked"
+
+
+def test_a_check_with_problems_fails_the_stage(project, monkeypatch):
+    with_run(monkeypatch, lambda p: None, check=lambda p: ["SH03 is black"])
+    result = stages.run(project, "x")
+    assert result.status == "failed" and "SH03 is black" in result.error["message"]
+    assert stages.run(project, "x").status == "failed", "a failed stage must run again, not be skipped"
