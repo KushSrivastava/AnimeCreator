@@ -91,6 +91,17 @@ def test_a_changed_job_does_not_keep_old_frames(folder):
 
 
 @blender_test
+def test_a_changed_mask_is_drawn_again(folder):
+    """Pictures that only the params name count as well, not just the layers."""
+    mask = save(folder / "mask.png", np.zeros((H, W, 3), np.uint8))
+    cast = {"plate": {"breath": 0, "sway": 0, "flow": [{"amp": 9, "scale": 50, "speed": 1, "mask": str(mask)}]}}
+    work = job([plate(folder, landscape())], frames=1, params={"cast": cast})
+    blender.render(work, folder / "out")
+    save(mask, np.full((H, W, 3), 255, np.uint8))
+    assert blender.render(work, folder / "out").drawn == 1
+
+
+@blender_test
 def test_an_error_in_a_template_is_told_at_once(folder):
     work = job([plate(folder, landscape())], template=template(folder, "raise ValueError('no point called neck')"))
     with pytest.raises(AppError) as error:

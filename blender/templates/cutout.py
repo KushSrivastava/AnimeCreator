@@ -6,16 +6,17 @@ params["cast"][layer id] = {
   "head":  [{"t", "roll", "turn", "nod"}],      degrees, 8 at most
   "move":  [{"t", "x", "y", "rot", "sx", "sy", "ease"}], "pivot": [x, y], "drag": 0.0
   "strands": [{"root": [x, y], "tip": [x, y], "width", "amp", "speed"}],     hair, cloth, tails
-  "flow":  {"amp", "scale", "speed", "dir": [x, y]},                         flames, smoke, water
-  "mouth": [[t, "closed" | "half" | "open"]], "blink": [t], "cadence": 2 }
+  "flow":  [{"amp", "scale", "speed", "dir": [x, y], "mask": png}],          flames, smoke, water; white in the mask moves
+  "mouth": [[t, "closed" | "half" | "open"]], "blink": [t], "cadence": 2, "grid": 40 }
 
 Missing points only switch off what needs them. Every bend fades out softly, so the drawing never tears.
+A whole background can be bent in the same way. It then keeps its mirrored rim.
 """
 import math
 
 import numpy as np
 
-from common import between, load, noise, pixels, soft
+from common import MARGIN, between, load, noise, pixels, soft
 from templates import face
 
 LIMIT = 8.0
@@ -48,6 +49,7 @@ class Figure:
 
         grid, faces, uv = self._grid()
         self.rest = grid
+        self.flows = [(flow, self._mask(flow, uv)) for flow in wish.get("flow", [])]
         self.thing = common.mesh(layer["id"], np.zeros((len(grid), 3)), faces, common.material(layer["id"], load(layer["png"])), uv,
                                  layer["depth"])
         common.layer_objects[layer["id"]] = self.thing
@@ -66,21 +68,24 @@ class Figure:
             return found[np.append(True, np.diff(found) > (high - low) / 2000)]
 
         features = [part for part in [self.mouth, *self.eyes] if part]
-        wide = self.x1 - self.x0
-        columns = lines(self.x0, self.x1, 40, [(p["x"], p["w"]) for p in features])
-        rows = lines(self.y0, self.y1, min(90, max(24, round(40 * self.height / wide))), [(p["y"], p["h"] * 1.1) for p in features])
+        wide, count = self.x1 - self.x0, self.wish.get("grid", 40)
+        rim = MARGIN if self.layer["role"] == "plate" else 0.0
+        columns = lines(self.x0 - rim * wide, self.x1 + rim * wide, count, [(p["x"], p["w"]) for p in features])
+        rows = lines(self.y0 - rim * self.height, self.y1 + rim * self.height, min(150, max(24, round(count * self.height / wide))),
+                     [(p["y"], p["h"] * 1.1) for p in features])
         x, y = np.meshgrid(columns, rows)
         points = np.stack([x.ravel(), y.ravel()], 1)
         uv = np.stack([(points[:, 0] - self.x0) / wide, 1 - (points[:, 1] - self.y0) / self.height], 1)
 
-        alpha = pixels(self.layer["png"])[..., 3]
+        picture = pixels(self.layer["png"])
+        alpha = picture[..., 3] if picture.shape[2] == 4 and not rim else np.ones(picture.shape[:2])
         px = np.round((columns - self.x0) / wide * alpha.shape[1]).astype(int)
         py = np.round((rows - self.y0) / self.height * alpha.shape[0]).astype(int)
         faces, across = [], len(columns)
         for r in range(len(rows) - 1):
-            strip = alpha[max(0, py[r] - 1):py[r + 1] + 1]
+            strip = alpha[max(0, py[r] - 1):max(0, py[r + 1]) + 1]
             for c in range(across - 1):
-                if strip[:, max(0, px[c] - 1):px[c + 1] + 1].max(initial=0) > 0:
+                if rim or strip[:, max(0, px[c] - 1):px[c + 1] + 1].max(initial=0) > 0:
                     a = r * across + c
                     faces.append((a, a + 1, a + across + 1, a + across))
         return points, np.array(faces), uv
@@ -125,8 +130,9 @@ class Figure:
         late = np.zeros(len(rest))
         for number, strand in enumerate(self.wish.get("strands", [])):
             late = np.maximum(late, self._strand(rest, p, strand, number, t))
-        if "flow" in self.wish:
-            self._flow(rest, p, t)
+        if len(rest) == len(self.rest):                         # not for the small picture of a drawn mouth
+            for flow, mask in self.flows:
+                self._flow(rest, p, t, flow, mask)
         return self._move(p, now, t, lag, late * self.wish.get("drag", 0.0))
 
     def _head(self, rest, p, roll, turn, nod):
@@ -155,13 +161,21 @@ class Figure:
         p += side * (strand.get("amp", 0.05) * length * weight * wave)[:, None]
         return weight.clip(0, 1)
 
-    def _flow(self, rest, p, t) -> None:
-        flow = self.wish["flow"]
+    def _mask(self, flow, uv):
+        """How much each grid point may move. Without a mask, more towards the end that the flow points to."""
+        if "mask" not in flow:
+            return None
+        mask = pixels(flow["mask"])[..., 0]
+        x = np.clip(uv[:, 0] * mask.shape[1], 0, mask.shape[1] - 1).astype(int)
+        y = np.clip((1 - uv[:, 1]) * mask.shape[0], 0, mask.shape[0] - 1).astype(int)
+        return mask[y, x]
+
+    def _flow(self, rest, p, t, flow, mask) -> None:
         way = np.array(flow.get("dir", [0, -1]), float)
         way /= np.linalg.norm(way)
         side, scale, speed = np.array([-way[1], way[0]]), flow.get("scale", 0.2 * self.height), flow.get("speed", 1.2)
         along, across = rest @ way, rest @ side
-        grow = soft(0, 0.6, (along - along.min()) / max(1.0, np.ptp(along)))
+        grow = soft(0, 0.6, (along - along.min()) / max(1.0, np.ptp(along))) if mask is None else mask
         first = np.sin(2 * math.pi * (along / scale - speed * t) + across / scale * 3.1)
         second = np.sin(2 * math.pi * (along / scale * 1.7 - speed * 1.6 * t) - across / scale * 4.7 + 1.3)
         p += (side * (first * 0.65 + second * 0.35)[:, None] + way * (second * 0.35)[:, None]) * (flow["amp"] * grow)[:, None]

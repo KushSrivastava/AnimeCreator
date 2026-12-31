@@ -4,9 +4,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-
-EFFECTS = ("speed_lines", "impact", "flash", "shake", "rain", "snow", "embers", "dust", "smoke", "glow", "light_rays", "tint", "vignette", "smear")
-
 EFFECTS = ("speed_lines", "impact", "flash", "shake", "rain", "snow", "embers", "dust", "smoke", "glow", "light_rays", "tint",
            "vignette", "smear")
 

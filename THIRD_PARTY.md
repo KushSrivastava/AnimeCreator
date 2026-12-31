@@ -4,6 +4,7 @@
 
 | Folder | From | Licence | Changes |
 |---|---|---|---|
+| `src/animecreator/vendor/anime_director/` | The `anime-director` skill, folder `scripts`: `render.py`, `ad_common.py`, `soundtrack.py`, `tts.py`, `qc.py`, `validate_plan.py` | MIT, see `LICENSE` and `NOTICE.md` in that folder | none |
 
 ## Models
 

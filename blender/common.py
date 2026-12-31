@@ -1,7 +1,8 @@
 """What all templates share. This runs inside Blender's own Python and knows nothing about the app.
 
 Places are given in pixels of the art: x to the right, y down. Depth 0 is the main plane, 1 is twice as far away.
-A picture at any depth is enlarged so that it looks exactly like the source while the camera stands at its first key.
+A picture at any depth is enlarged so that it looks exactly like the source while the camera is at rest: at its first key,
+or at params["rest"] = {x, y, w}.
 
 Nothing here uses keyframes. A template adds *channels*: a function that gives numbers for a time, and a function that
 puts those numbers into the scene. Two frames with equal numbers are equal pictures, so they are drawn only once.
@@ -55,7 +56,8 @@ class Common:
         self.params, self.seed = job["params"], job["seed"]
         self.keys = sorted(job["camera"], key=lambda key: key["t"])
         self.channels, self.layer_objects, self.shakes = [], {}, []
-        first = self._inside(*between(self.keys, 0, ("x", "y", "w", "roll")))
+        rest = {"roll": 0.0, **self.params["rest"]} if "rest" in self.params else None      # where the layers fit together
+        first = self._inside(*(rest[f] for f in ("x", "y", "w", "roll")) if rest else between(self.keys, 0, ("x", "y", "w", "roll")))
         self.rest_x, self.rest_y, self.rest_w = first[:3]
         self.rest_d = self.distance(self.rest_w)
         self._order = 0
@@ -183,6 +185,7 @@ class Common:
         link(glow.outputs[0], joined.inputs[first + 1])
         link(joined.outputs[0], out.inputs["Surface"])
         return material
+
     def mesh(self, name: str, points: np.ndarray, faces: np.ndarray, material, uv: np.ndarray | None = None, depth: float = 0.0,
              parent=None):
         """An object whose points are already in world units. Its origin sits at its depth, because Blender sorts by origin."""
@@ -201,14 +204,6 @@ class Common:
         thing.location.z, thing.parent, thing["depth"] = z, parent, depth
         self.scene.collection.objects.link(thing)
         return thing
-
-    def reshape(self, thing, places: np.ndarray) -> None:
-        """Give the points of an object new places, in pixels of the art."""
-        x, y, _ = self.place(places[:, 0], places[:, 1], thing["depth"])
-        points = np.zeros((len(places), 3), np.float32)
-        points[:, 0], points[:, 1] = x, y
-        thing.data.vertices.foreach_set("co", points.ravel())
-        thing.data.update()
 
     def reshape(self, thing, places: np.ndarray) -> None:
         """Give the points of an object new places, in pixels of the art."""
@@ -318,6 +313,7 @@ def generated(name: str, make):
 def soft(low: float, high: float, x):
     t = np.clip((np.asarray(x, float) - low) / (high - low), 0, 1)
     return t * t * (3 - 2 * t)
+
 
 def linear(colour) -> tuple:
     """A #rrggbb colour, or three numbers from 0 to 255, as the linear light that Blender wants."""

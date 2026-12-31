@@ -1,0 +1,314 @@
+"""Tier C: the renderer of the anime-director skill. It needs neither Blender nor a graphics card.
+
+It moves, turns and scales flat pictures. It cannot bend them, so heads, hair, flames and smears stay as they are drawn, and
+smoke is left out. The view is worked out here for each frame and layer, so both tiers show the same picture from one shot.
+"""
+import math
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+import psutil
+
+from animecreator import ROOT, files, jobs
+from animecreator.errors import AppError
+from animecreator.schema import Layer, RenderResult, Shot, ShotArt
+
+VENDOR = ROOT / "src/animecreator/vendor/anime_director"
+FPS, SIZE = 24, (1920, 1080)
+ASPECT = SIZE[0] / SIZE[1]
+MARGIN = 0.12                                           # plates go on, mirrored, this far beyond their edge
+OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
+LINE = 0.1                                              # what is left of the height of a closed mouth or eye
+
+
+def render(shot: Shot, art: ShotArt, out: Path, draft: bool = False) -> RenderResult:
+    """Make the clip `out` (an MP4 without sound). `draft` halves the size."""
+    out = Path(out).resolve()
+    work, frames = out.with_name(f"{out.stem}.parts"), round(shot.seconds * FPS)
+    work.mkdir(parents=True, exist_ok=True)
+    plan = {"project": {"id": shot.id, "fps": FPS, "size": list(SIZE), "seed": shot.seed, "cadence": 1}, "cast": {}, "audio": {},
+            "shots": [{"id": shot.id, "dur": frames / FPS, "camera": "locked", "layers": _layers(shot, art, work, frames), "fx": _effects(shot, art)}]}
+    with jobs.turn(f"tier C, shot {shot.id}"):
+        start = time.monotonic()
+        answer = jobs.run_worker(__name__, {"plan": plan, "base": str(work), "scale": 0.5 if draft else 1.0}, 120 + 5 * frames)
+        seconds = time.monotonic() - start
+    files.replace(Path(answer["clip"]), out)
+    return RenderResult(frames=frames, drawn=frames, seconds=round(seconds, 2), seconds_per_frame=round(seconds / frames, 3), peak_mb=answer["peak_mb"])
+
+
+def work(job: dict) -> dict:
+    """Runs in its own process, because the renderer changes settings of OpenCV and ends the program on an error."""
+    os.environ["PATH"] = f"{ROOT / 'tools/ffmpeg/bin'}{os.pathsep}{os.environ['PATH']}"
+    sys.path.insert(0, str(VENDOR))
+    import render as skill                              # noqa: PLC0415
+
+    me, peak, done = psutil.Process(), {}, threading.Event()
+
+    def look():
+        for process in [me, *me.children()]:            # this program and FFmpeg
+            try:
+                peak[process.pid] = process.memory_info().peak_wset
+            except psutil.NoSuchProcess:
+                pass
+
+    def watch():
+        while not done.wait(0.1):
+            look()
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        clip = skill.render_all(job["plan"], Path(job["base"]), None, job["scale"], 1, True)[0]
+    except SystemExit as error:
+        raise AppError("tier_c_failed", str(error).removeprefix("ERROR: "), "Run the art step for this shot again.") from None
+    done.set()
+    look()
+    return {"clip": str(clip), "peak_mb": round(sum(peak.values()) / 1024 ** 2)}
+
+
+# ---- the view: the same numbers as in blender/common.py, which cannot be shared with Blender's own Python
+
+def _ease(kind: str, t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return {"linear": t, "hold": float(t >= 1), "in": t ** 3, "out": 1 - (1 - t) ** 3}.get(kind, t * t * (3 - 2 * t))
+
+
+def _between(keys: list[dict], t: float, fields: tuple) -> list[float]:
+    after = next((i for i, key in enumerate(keys) if key["t"] > t), len(keys))
+    if after == 0:
+        return [keys[0][f] for f in fields]
+    a, b = keys[after - 1], keys[min(after, len(keys) - 1)]
+    part = _ease(b.get("ease", "in_out"), (t - a["t"]) / (b["t"] - a["t"])) if b is not a else 0.0
+    return [a[f] + (b[f] - a[f]) * part for f in fields]
+
+
+def _soft(low: float, high: float, x):
+    t = np.clip((np.asarray(x, float) - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _noise(seed: int, t: float) -> float:
+    rng = np.random.default_rng(seed)
+    speed, phase = rng.uniform(0.6, 1.7, (3, 1)), rng.uniform(0, 2 * math.pi, (3, 1))
+    return float(np.sin(speed * t * 2 * math.pi + phase).mean())
+
+
+class View:
+    def __init__(self, shot: Shot, art: ShotArt):
+        self.size, self.keys = (art.width, art.height), sorted((key.model_dump() for key in shot.camera), key=lambda key: key["t"])
+        self.plates = {layer.depth for layer in art.layers if layer.role == "plate"}
+        rest = shot.params.get("rest")
+        self.rest = self._inside(*((rest["x"], rest["y"], rest["w"], rest.get("roll", 0.0)) if rest else self._key(0.0)))
+
+    def _key(self, t: float) -> list[float]:
+        return _between(self.keys, t, ("x", "y", "w", "roll"))
+
+    def _inside(self, x, y, w, roll) -> tuple:
+        turn = math.radians(abs(roll))
+        wide, high = math.cos(turn) + math.sin(turn) / ASPECT, math.cos(turn) / ASPECT + math.sin(turn)
+        w = min(w, self.size[0] / wide, self.size[1] / high)
+        half_w, half_h = w * wide / 2, w * high / 2
+        return min(max(x, half_w), self.size[0] - half_w), min(max(y, half_h), self.size[1] - half_h), w, roll
+
+    def at(self, t: float) -> tuple:
+        x, y, w, roll = self._inside(*self._key(t))
+        place = [x, y]
+        for depth in self.plates:
+            half = (w + depth * self.rest[2]) / 2
+            for axis, span in enumerate((half, half / ASPECT)):
+                low = self.rest[axis] * -depth + span
+                high = self.rest[axis] + (self.size[axis] - self.rest[axis]) * (1 + depth) - span
+                place[axis] = min(max(place[axis], low), high) if low <= high else (low + high) / 2
+        return *place, w, roll
+
+    def on_screen(self, view: tuple, x: float, y: float, depth: float) -> tuple[float, float, float]:
+        """Where a point of the art is on the screen (0 to 1), and how many view widths one pixel of the art takes there."""
+        cx, cy, w, roll = view
+        far, wide = 1 + depth, w + depth * self.rest[2]
+        u, v = (self.rest[0] + (x - self.rest[0]) * far - cx) / wide, (self.rest[1] + (y - self.rest[1]) * far - cy) / wide
+        cos, sin = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+        return 0.5 + u * cos - v * sin, 0.5 + (u * sin + v * cos) * ASPECT, far / wide
+
+
+# ---- layers
+
+def _read(png: Path) -> np.ndarray:
+    picture = cv2.imdecode(np.fromfile(png, np.uint8), cv2.IMREAD_UNCHANGED)
+    if picture is None:
+        raise AppError("tier_c_failed", f"{png.name} is not a readable picture.", "Run the art step for this shot again.")
+    return picture
+
+
+def _write(path: Path, picture: np.ndarray) -> str:
+    cv2.imencode(".png", picture, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tofile(path)
+    return path.name
+
+
+def _layers(shot: Shot, art: ShotArt, work: Path, frames: int) -> list[dict]:
+    view, result = View(shot, art), []
+    views = [view.at(i / FPS) for i in range(frames)]
+    cast = {name: (wish, shot.seed * 100 + number) for number, (name, wish) in enumerate(sorted(shot.params.get("cast", {}).items()))}
+    for layer in sorted(art.layers, key=lambda layer: -layer.depth):
+        picture, high = _read(layer.png), layer.box[3] - layer.box[1]
+        wish, seed = cast.get(layer.id, ({"breath": 0, "sway": 0}, 0))
+        if layer.role == "plate":
+            rim_y, rim_x = round(MARGIN * picture.shape[0]), round(MARGIN * picture.shape[1])
+            high *= 1 + 2 * rim_y / picture.shape[0]
+            made = {"src": _write(work / f"{layer.id}.png", cv2.copyMakeBorder(picture, rim_y, rim_y, rim_x, rim_x, cv2.BORDER_REFLECT_101))}
+        else:
+            made = _faces(layer, picture, wish, seed, work, frames, shot.cadence)
+        tracks = {"x": [], "y": [], "scale": [], "rot": []}
+        for i, seen in enumerate(views):
+            steps = wish.get("cadence", shot.cadence)
+            x, y, scale, turn = _pose(layer, wish, seed, i // steps * steps / FPS)
+            sx, sy, unit = view.on_screen(seen, x, y, layer.depth)
+            # The renderer counts from the middle of a pixel, the art from its corner.
+            values = (sx - 0.5 / SIZE[0], sy - 0.5 / SIZE[1], scale * unit * ASPECT * high, turn + seen[3])
+            for track, value in zip(tracks.values(), values):
+                track.append([(i - 0.5) / FPS, round(value, 7), "hold"])
+        tall, broad = picture.shape[0] * high / (layer.box[3] - layer.box[1]), picture.shape[1] * high / (layer.box[3] - layer.box[1])
+        result.append({"name": layer.id, "depth": 1.0, "cadence": 1, "pos": [0.5, 0.5], "height": 1.0,
+                       "anchor": [0.5 - 0.5 / broad, 0.5 - 0.5 / tall], "anim": tracks, **made})
+    return result
+
+
+def _pose(layer: Layer, wish: dict, seed: int, t: float) -> tuple[float, float, float, float]:
+    """The middle of a figure in pixels of the art, its size and its turn. Breathing is a small growth from the lower edge."""
+    x0, y0, x1, y1 = layer.box
+    x, y, high = (x0 + x1) / 2, (y0 + y1) / 2, y1 - y0
+    breath, sway = wish.get("breath", 0.007 * high), wish.get("sway", 0.006 * high)
+    lungs = 0.5 - 0.5 * math.cos(2 * math.pi * (t / 3.4 + (seed % 7) / 7)) if breath else 0.0
+    scale = 1 + 0.5 * breath * lungs / high
+    turn = math.degrees(sway * _noise(seed + 50, t * 0.2) / high) if sway else 0.0
+    y = y1 - (y1 - y) * scale
+    x += (y1 - y) * math.sin(math.radians(turn))
+    keys = [{"t": 0.0, "x": 0.0, "y": 0.0, "rot": 0.0, "sx": 1.0, "sy": 1.0, **key} for key in wish.get("move", [])]
+    if keys:
+        dx, dy, rot, sx, sy = _between(keys, t, ("x", "y", "rot", "sx", "sy"))
+        px, py = wish.get("pivot", [(x0 + x1) / 2, y1])
+        size, cos, sin = math.sqrt(abs(sx * sy)), math.cos(math.radians(rot)), math.sin(math.radians(rot))
+        u, v = (x - px) * size, (y - py) * size
+        x, y, scale, turn = px + dx + u * cos - v * sin, py + dy + u * sin + v * cos, scale * size, turn + rot
+    return x, y, scale, turn
+
+
+# ---- mouths and eyes: one picture for each state that the shot needs
+
+def _faces(layer: Layer, picture: np.ndarray, wish: dict, seed: int, work: Path, frames: int, cadence: int) -> dict:
+    points, mouth_keys = wish.get("points", {}), wish.get("mouth", [])
+    mouth, eyes = points.get("mouth"), points.get("eyes", [])
+    if not mouth and not eyes:
+        return {"src": _write(work / f"{layer.id}.png", picture)}
+    blinks, steps = wish.get("blink", _blink_times(seed, frames / FPS) if eyes else []), wish.get("cadence", cadence)
+    sprites, states = {}, []
+    for i in range(frames):
+        t = i // steps * steps / FPS
+        said = [state for at, state in mouth_keys if at <= t + 1e-6] or [state for _, state in mouth_keys[:1]] or ["open"]
+        state = f"{said[-1] if mouth else 'open'}-{_eye(blinks, t)}"
+        if state not in sprites:
+            sprites[state] = _write(work / f"{layer.id}-{state}.png", _face(layer, picture, mouth, eyes, *state.split("-")))
+        states.append([(i - 0.5) / FPS, state])
+    return {"sprites": sprites, "state": states}
+
+
+def _blink_times(seed: int, length: float) -> list[float]:
+    rng = np.random.default_rng(seed)
+    times = [rng.uniform(0.9, 2.2)]
+    while times[-1] < length:
+        times.append(times[-1] + (0.35 if rng.random() < 0.15 else rng.uniform(2.2, 4.6)))
+    return times
+
+
+def _eye(blinks: list[float], t: float) -> str:
+    for at in blinks:
+        if -1e-6 <= t - at < 0.2:
+            return "closed" if t - at < 0.125 - 1e-6 else "half"
+    return "open"
+
+
+def _face(layer: Layer, picture: np.ndarray, mouth: dict | None, eyes: list[dict], said: str, seen: str) -> np.ndarray:
+    size = picture.shape[1] / (layer.box[2] - layer.box[0])
+
+    def here(part):                                     # from pixels of the art to pixels of this picture
+        return {**part, "x": (part["x"] - layer.box[0]) * size, "y": (part["y"] - layer.box[1]) * size, "w": part["w"] * size, "h": part["h"] * size}
+    result = picture.copy()
+    if mouth and mouth.get("drawn") != "closed":
+        _squeeze(result, here(mouth), OPEN[said], -0.2)
+    elif mouth and OPEN[said]:
+        _open_mouth(result, here(mouth), OPEN[said])
+    for eye in eyes:
+        _squeeze(result, here(eye), {**OPEN, "half": 0.5}[seen], 0.2)
+    return result
+
+
+def _squeeze(picture: np.ndarray, part: dict, opening: float, keep: float) -> None:
+    """Close a mouth or an eye by pressing the paper together around it. `keep` is the height that stays: -0.5 top, 0.5 bottom."""
+    if opening >= 1:
+        return
+    k, inner, outer, pivot = LINE + (1 - LINE) * opening, part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep
+    x0, x1 = max(0, int(part["x"] - 0.95 * part["w"])), min(picture.shape[1], math.ceil(part["x"] + 0.95 * part["w"]) + 1)
+    y0, y1 = max(0, int(part["y"] - outer)), min(picture.shape[0], math.ceil(part["y"] + outer) + 1)
+    side = 1 - _soft(part["w"] * 0.55, part["w"] * 0.95, np.abs(np.arange(x0, x1) - part["x"]))
+    fine = np.linspace(-outer, outer, 400)
+    moved = np.interp(fine, [-outer, -inner, inner, outer], [-outer, pivot + (-inner - pivot) * k, pivot + (inner - pivot) * k, outer]) - fine
+    rows = np.arange(y0, y1) - part["y"]
+    # A point moves by side * moved. That never changes the order of the points, so it can be turned around: where does each pixel come from?
+    source = np.stack([np.interp(rows, fine + moved * s, fine, rows[0], rows[-1]) for s in side], 1) + part["y"]
+    source = np.where(np.abs(rows)[:, None] < outer, source, np.arange(y0, y1)[:, None]).astype(np.float32)
+    columns = np.repeat(np.arange(x0, x1, dtype=np.float32)[None], y1 - y0, 0)
+    picture[y0:y1, x0:x1] = cv2.remap(picture, columns, source, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def _open_mouth(picture: np.ndarray, part: dict, opening: float) -> None:
+    """The inside of a mouth that the artist drew closed: straight at the lip, round at the chin."""
+    turn = np.linspace(0, math.pi, 40)
+    x = part["x"] + part["w"] / 2 * np.cos(turn)
+    y = part["y"] - 0.06 * part["h"] + 0.8 * part["h"] * opening * np.sin(turn)
+    outline = np.round(np.stack([x, y], 1) * 16).astype(np.int32)
+    for key, default, line in (("inside", "#5a1420", 0), ("ink", "#1c1418", max(2, round(0.05 * part["w"])))):
+        r, g, b = (int(part.get(key, default).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+        colour = (b, g, r, 255)[:picture.shape[2]]
+        if line:
+            cv2.polylines(picture, [outline], True, colour, line, cv2.LINE_AA, 4)
+        else:
+            cv2.fillPoly(picture, [outline], colour, cv2.LINE_AA, 4)
+
+
+# ---- effects
+
+def _effects(shot: Shot, art: ShotArt) -> list[dict]:
+    view, result = View(shot, art), []
+    behind_first = sorted(art.layers, key=lambda layer: -layer.depth)
+    for number, wish in enumerate(shot.params.get("fx", [])):
+        kind, at = wish["type"], round(wish["at"] * FPS) / FPS
+        made = {"type": kind, "at": at, "dur": max(1, round(wish["dur"] * FPS)) / FPS, "seed": wish.get("seed", shot.seed * 1000 + number)}
+        if "colour" in wish:
+            made["color"] = wish["colour"]
+        x, y = view.on_screen(view.at(at), wish.get("x", view.at(at)[0]), wish.get("y", view.at(at)[1]), 0.0)[:2]
+        if kind in ("rain", "snow", "embers", "dust"):
+            made |= {"density": wish.get("amount", 1.0), "wind": wish.get("wind", 0.0)}
+        elif kind == "speed_lines":
+            made |= {"mode": "lateral" if "angle" in wish else "radial", "center": [x, y], "inner": wish.get("gap", 0.3),
+                     "density": wish.get("count", 70) / 110, "opacity": wish.get("alpha", 0.85)}
+        elif kind == "flash":
+            made["opacity"] = wish.get("strength", 0.9)
+        elif kind == "shake":
+            made["amount"] = wish.get("power", 1.0)
+        elif kind == "glow":
+            made["amount"] = 0.5 * wish.get("strength", 0.8)
+        elif kind == "light_rays":
+            made |= {"x": x, "amount": 1.5 * wish.get("strength", 0.28)}
+        elif kind == "tint":
+            made["amount"] = wish.get("alpha", 0.3)
+        elif kind == "vignette":
+            made["amount"] = 1.4 * wish.get("alpha", 0.45)
+        elif kind != "impact":
+            continue                                    # smoke and smear are not known to this renderer
+        further = [layer.id for layer in behind_first if layer.depth > wish.get("depth", -1)]
+        if wish.get("layer") == "back" or ("depth" in wish and 0 < len(further) < len(behind_first)):
+            made["behind"] = further[-1] if "depth" in wish else behind_first[0].id
+        result.append(made)
+    return result

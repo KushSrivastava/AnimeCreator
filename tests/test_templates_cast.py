@@ -104,3 +104,18 @@ def test_moves_follow_their_keys_and_a_smear_stretches_them(tmp_path):
         seen = np.nonzero((np.abs(middle - SKIN).max(axis=2) < 25).any(axis=0))[0]
         widths.append(np.ptp(seen))
     assert widths[1] > widths[0] + 8
+
+
+def test_flames_move_only_inside_their_mask_and_the_rim_stays_covered(tmp_path):
+    mask = np.zeros((H, W, 3), np.uint8)
+    cv2.circle(mask, (220, 110), 45, (255, 255, 255), -1)
+    back = plate(tmp_path, np.maximum(landscape(seed=5), 100))
+    flow = [{"amp": 8, "scale": 40, "speed": 1.5, "mask": str(save(tmp_path / "mask.png", mask))}]
+    work = job([back], [CameraKey(x=160, y=90, w=316)], frames=9, params={
+        "cast": {"plate": {"flow": flow, "breath": 0, "sway": 0, "grid": 80}}, "fx": [{"type": "shake", "at": 0.25, "dur": 0.2, "power": 3}]})
+    blender.render(work, tmp_path / "out")
+    first, later = frame(tmp_path / "out", 1), frame(tmp_path / "out", 5)
+    moved = changed(first, later)
+    assert moved[80:140, 190:250].mean() > 0.2
+    assert not moved[:, :150].any()
+    assert frame(tmp_path / "out", 7).min() > 40, "the shaken picture shows no empty rim"

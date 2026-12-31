@@ -59,6 +59,20 @@ def test_at_rest_the_frame_is_the_source(tmp_path, template):
     assert np.percentile(off, 99) <= 2 and off.mean() <= 1, f"99% within {np.percentile(off, 99):.1f}, mean {off.mean():.2f}"
 
 
+def test_rest_can_be_anywhere_in_the_shot(tmp_path):
+    """The layers fit together where the art was drawn, also when the camera starts somewhere else."""
+    source = landscape(W * 2, H * 2)
+    camera = [CameraKey(t=0, x=170, y=180, w=320), CameraKey(t=1 / 24, x=320, y=180, w=320, ease="linear")]
+    cat = marked(tmp_path, "cat", RED, -0.2, (400, 200))
+    work = job([plate(tmp_path, source, depth=1.0), cat], camera, frames=2, art=(W * 2, H * 2), params={"rest": {"x": 320, "y": 180, "w": 320}})
+    blender.render(work, tmp_path / "out")
+    assert centre(frame(tmp_path / "out", 2), RED)[0] == pytest.approx(400 - 160, abs=1)
+    seen, want = frame(tmp_path / "out", 2), source[90:270, 160:480].astype(int)
+    off = np.abs(seen - want).max(axis=2)
+    off[85:135, 215:265] = 0
+    assert np.percentile(off, 99) <= 2
+
+
 @pytest.mark.parametrize("plate_colour, cut_colour", [((250, 250, 250), (30, 90, 40)), ((15, 15, 20), (240, 220, 200))])
 def test_cut_outs_have_no_light_or_dark_ring(tmp_path, plate_colour, cut_colour):
     """Every edge pixel must lie between the two colours it mixes."""

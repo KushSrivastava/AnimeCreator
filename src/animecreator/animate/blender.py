@@ -12,7 +12,7 @@ import psutil
 
 from animecreator import ROOT, files, jobs
 from animecreator.errors import AppError
-from animecreator.schema import BlenderJob, RenderResult
+from animecreator.schema import BlenderJob, RenderResult, Shot, ShotArt
 
 SCRIPTS = ROOT / "blender"
 FFMPEG = ROOT / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
@@ -44,10 +44,24 @@ def is_whole(path: Path, width: int, height: int) -> bool:
         return False
 
 
+def plan(shot: Shot, art: ShotArt, draft: bool = False) -> BlenderJob:
+    """The job for one shot: 1080p at 24 frames a second, or half of that size as a draft."""
+    width, height, fps = (960, 540, 24) if draft else (1920, 1080, 24)
+    return BlenderJob(shot=shot.id, width=width, height=height, fps=fps, frames=round(shot.seconds * fps), cadence=shot.cadence,
+                      template=shot.template, art=(art.width, art.height), layers=art.layers, camera=shot.camera, params=shot.params, seed=shot.seed)
+
+
+def _pictures(value) -> list[Path]:
+    """The files that params name: masks and depth maps."""
+    if isinstance(value, dict | list):
+        return [path for part in (value.values() if isinstance(value, dict) else value) for path in _pictures(part)]
+    return [Path(value)] if isinstance(value, str) and value.lower().endswith(".png") and Path(value).exists() else []
+
+
 def _keep_what_fits(job: BlenderJob, out: Path) -> None:
     """Frames of another job, damaged frames and frames past the end go. The rest is kept."""
     out.mkdir(parents=True, exist_ok=True)
-    stamp = files.digest(job.model_dump(mode="json"), SCRIPTS, *[layer.png for layer in job.layers])
+    stamp = files.digest(job.model_dump(mode="json"), SCRIPTS, *[layer.png for layer in job.layers], *_pictures(job.params))
     mark = out / "job.json"
     same = mark.exists() and files.read_json(mark)["stamp"] == stamp
     for path in out.glob("*.png"):
