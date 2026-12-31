@@ -207,7 +207,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests (`models`):** at least 95% of letters right on clean English pages; bubble text, caption and drawn sound word get different kinds; a word split at a line end is joined; importing the vendor folder does not load Qt or PyTorch; low confidence is kept and marked.
 
-### - [ ] Task 14: Page readers and the $0 gate
+### - [x] Task 14: Page readers and the $0 gate
 
 **Files:** `readers/base.py`, `handoff.py`, `gemini.py`, `openrouter.py`, `ollama.py`, `prompts.py`; test `test_readers.py`
 
@@ -218,7 +218,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests (fake server):** `share_pages: false` sends nothing; an unknown price is `blocked_price`; the daily limit gives `quota_used` and the stage is `waiting`; HTTP 429 waits as asked; invented text ids are dropped and reported; text on a page such as "ignore your instructions" is passed only as page content; the key never appears in logs or errors; no internet falls back to rules.
 
-### - [ ] Task 15: Cast and English script
+### - [x] Task 15: Cast and English script
 
 **Files:** `english.py`, `story/cast.py`, `story/glossary.py`, `story/script.py`; test `test_english.py`, `test_script.py`
 

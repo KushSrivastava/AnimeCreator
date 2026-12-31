@@ -163,3 +163,163 @@ class Read(Strict):
     pages: list[Page]
     panels: list[Panel]
     texts: list[TextItem]
+
+
+# ---- the story
+
+Emotion = Literal["neutral", "happy", "angry", "sad", "afraid", "surprised", "tired", "teasing", "whisper", "shout"]
+Mood = Literal["calm", "happy", "funny", "tense", "action", "sad", "eerie"]
+Motion = Literal["still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "fly", "run", "fall", "strike", "recoil", "jump", "laugh", "enter_left",
+                 "enter_right", "drop_in", "rise", "sway"]
+Air = Literal["snow", "rain", "embers", "dust", "smoke", "fire", "wind"]
+Bed = Literal["none", "room", "wind", "rain", "fire", "forest", "night", "sea", "city", "crowd", "swamp", "cave", "snow"]
+Per = Annotated[float, Field(ge=-50, le=1050)]          # thousandths of the panel's width or height
+Spot = tuple[Per, Per]
+Area = tuple[Per, Per, Per, Per]                        # x0, y0, x1, y1
+
+
+class Eye(Strict):
+    """The white of an eye or a drawn mouth: its middle and its size."""
+    x: Per
+    y: Per
+    w: Per
+    h: Per
+
+
+class Mouth(Eye):
+    drawn: Literal["open", "closed"] = "open"
+
+
+class Loose(Strict):
+    """Hair, cloth, a tail: it swings around `root`."""
+    root: Spot
+    tip: Spot
+    width: Per = 0
+
+
+class Figure(Strict):
+    """Someone or something in a panel that can move by itself. Only `who` and `box` are needed."""
+    who: str
+    box: Area
+    head: Spot | None = None                            # the middle of the face
+    neck: Spot | None = None
+    chest: Spot | None = None
+    mouth: Mouth | None = None
+    eyes: list[Eye] = []
+    loose: list[Loose] = []
+    motion: Motion = "still"
+    depth: Literal["front", "near", "middle", "far"] = "middle"
+    outline: list[list[Spot]] = []                      # drawn by hand where the automatic cut-out fails
+    minus: list[list[Spot]] = []                        # what does not belong to it
+
+
+class Light(Strict):
+    x: Per
+    y: Per
+    r: Per
+    colour: str = Field("#ffd890", pattern="^#[0-9a-fA-F]{6}$")
+    strength: float = Field(0.4, ge=0, le=1)
+    flicker: float = Field(0.0, ge=0, le=1)
+
+
+class Sound(Strict):
+    kind: str
+    at: float = Field(0.0, ge=0, le=1)                  # when in the panel's time: 0 at the start, 1 at the end
+    gain: float = Field(0.0, ge=-30, le=12)
+
+
+class PanelNote(Strict):
+    """What a panel shows and does. Everything but the id may be left out."""
+    id: str
+    place: str = ""
+    time: str = ""
+    mood: Mood = "calm"
+    function: str = ""                                  # why the story needs it
+    action: str = ""                                    # what is seen to happen, with the state in which it ends
+    figures: list[Figure] = []
+    air: list[Air] = []
+    lights: list[Light] = []
+    bed: Bed | None = None                              # what is heard all the time in this place
+    sounds: list[Sound] = []
+    impact: Spot | None = None                          # where a blow lands
+    look: list[Spot] = []                               # where the eye goes, in this order
+    camera: Literal["auto", "push", "pull", "left", "right", "up", "down", "hold", "reveal"] = "auto"
+    key: bool = False                                   # one of the most important pictures of the film
+
+
+class TextNote(Strict):
+    id: str
+    kind: Literal["speech", "thought", "narration", "sfx", "sign"]
+    speaker: str = ""
+    english: str = ""                                   # needed for other languages. Empty: the lettering is right as it was read
+    emotion: Emotion = "neutral"
+
+
+class Person(Strict):
+    id: str = Id
+    name: str
+    look: str = ""
+    marks: list[str] = []
+    role: str = ""
+    age: Literal["child", "young", "adult", "old"] = "adult"
+    gender: Literal["female", "male", "other"] = "other"
+    speech_style: str = ""
+
+
+class Term(Strict):
+    source: str
+    english: str
+    say: str = ""                                       # how it is spoken, in English letters
+    type: Literal["name", "place", "technique", "term"] = "term"
+
+
+class Story(Strict):
+    """What a reader answers about some pages."""
+    cast: list[Person] = []
+    glossary: list[Term] = []
+    texts: list[TextNote] = []                          # in the order in which they are read
+    panels: list[PanelNote] = []
+    so_far: str = ""                                    # the story up to here, in a few sentences
+
+
+class Card(Person):
+    """A person of `cast.json`: with a voice."""
+    voice: str = Field(pattern=ENGLISH_VOICE)
+    speed: float = Field(1.0, ge=0.6, le=1.5)
+    pitch: float = Field(1.0, ge=0.7, le=1.4)
+    crops: list[dict] = []                              # {panel, box}: where to see this person
+
+
+class Line(Strict):
+    id: str = Id
+    text_ids: list[str] = Field(min_length=1)
+    beat: str
+    speaker: str
+    source_text: str
+    source_lang: str
+    text_en: str
+    emotion: Emotion = "neutral"
+    cut: bool = False                                   # a person left this line out
+
+
+class Scene(Strict):
+    id: str = Id
+    place: str
+    time: str
+    mood: Mood
+
+
+class Beat(Strict):
+    id: str = Id
+    scene: str
+    panels: list[str]
+    function: str
+    action: str
+
+
+class Script(Strict):
+    """`script.json`"""
+    scenes: list[Scene]
+    beats: list[Beat]
+    lines: list[Line]
+    silent: list[str] = []                              # balloons without letters, such as "!!"

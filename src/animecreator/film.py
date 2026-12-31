@@ -1,6 +1,7 @@
 """All stages from pages to film, in order. Importing this module makes them known to `stages`"""
 from animecreator import ingest, stages
 from animecreator.read import stage as read
+from animecreator.story import cast, script
 
-ORDER = (ingest.STAGE, read.STAGE)
+ORDER = (ingest.STAGE, read.STAGE, cast.STAGE, script.STAGE)
 stages.STAGES.update({stage.name: stage for stage in ORDER})
