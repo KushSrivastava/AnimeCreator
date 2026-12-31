@@ -90,6 +90,26 @@ def test_a_tail_behind_the_outline_goes_too(way):
     assert (done.mask[changed] > 0).mean() > 0.995
 
 
+@pytest.mark.parametrize("box", [[300, -900, 600, -800], [300, 2000, 600, 2100], [-400, 100, -200, 200], [1500, 100, 1700, 200]])
+@pytest.mark.parametrize("bubble", [True, False])
+def test_lettering_far_from_its_picture_changes_nothing(box, bubble):
+    """In a strip the captions stand on the paper between the pictures."""
+    picture = scene()
+    done = clean.run(picture, [clean.Area(box, [box], box if bubble else None, "speech")], paint)
+    assert not done.mask.any() and (done.image == picture).all()
+
+
+def test_a_balloon_that_only_reaches_into_the_picture_goes_too():
+    page = scene(900, 750)
+    empty = page.copy()
+    area = balloon(page, (400, 190), (200, 110), outline=True)
+    cut, move = 262, lambda box: [box[0], box[1] - 262, box[2], box[3] - 262]  # noqa: E731
+    assert area.text[3] < cut < area.bubble[3], "the words are outside, the lower edge of the balloon is not"
+    done = clean.run(page[cut:].copy(), [clean.Area(move(area.text), [], move(area.bubble), "speech")], paint)
+    changed = cv2.absdiff(page[cut:], empty[cut:]).max(axis=2) > 8
+    assert changed.any() and (done.mask[changed] > 0).all() and (done.mask > 0).mean() < 0.12
+
+
 def test_a_white_thing_beside_a_balloon_stays():
     """A shirt or a cloud of the same white has no point that leads away from the balloon."""
     picture = scene()

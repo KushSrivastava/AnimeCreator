@@ -19,6 +19,7 @@ MOST, MOST_WITH_ACTION, SHORTEST = 7.0, 5.0, 1.5        # seconds of speech in o
 WORDLESS = (1.6, 4.0)
 NARROWEST = 900                                         # pixels of the art across the picture. Less gets blurred at 1920
 CLOSER = 1.5                                            # small panels: so much closer than the whole. Two cuts of 1.22 always fit in, so every cut can show another view
+FASTEST = 0.45                                          # of the view's width in a second, on the way from one place to the next
 LONG = 1.2                                              # a picture that is so much longer than the view is seen from end to end
 ASPECT = 16 / 9
 FAMILY = {"hit": ("explosion", "impact", "crash", "pop", "thunder", "glass", "splash"), "move": ("whoosh", "wind")}
@@ -35,6 +36,7 @@ class Item:
     word: str = ""                                      # the sound of a drawn word
     since: float = 0.0                                  # a later part of a long line begins here
     more: bool = False                                  # the line goes on in the next shot
+    inner: bool = False                                 # thought or told, so nobody's lips move
 
 
 @dataclass
@@ -63,7 +65,7 @@ def _parts(item: Item) -> list[Item]:
         near = [at for at in pauses if abs(at - wanted) < 1.8 and at > cuts[-1] + 1.5]
         cuts.append(min(near, key=lambda at: abs(at - wanted)) if near else wanted)
     ends = [*cuts[1:], item.seconds]
-    return [Item(item.id, end - start, item.speaker, item.emotion, item.mouth, since=start, more=end < item.seconds) for start, end in zip(cuts, ends)]
+    return [Item(item.id, end - start, item.speaker, item.emotion, item.mouth, since=start, more=end < item.seconds, inner=item.inner) for start, end in zip(cuts, ends)]
 
 
 def _grouped(items: list[Item], lead: float, heads: dict, view: float) -> list[list[Item]]:
@@ -166,7 +168,7 @@ class Panel:
         if not draft.items:
             busy = 0.4 if self.note.mood in ("tense", "action") else 0.0
             wanted = {"action": self.lead + 1.1, "look": 2.3 if len(self.items) == 0 else 1.9, "path": 2.8 - busy + 0.6 * max(0, len(self.looks) - 1) + 0.4 * self.note.key}[draft.kind]
-            return frames(min(WORDLESS[1], max(WORDLESS[0], wanted))), []
+            return frames(max(min(WORDLESS[1], max(WORDLESS[0], wanted)), self.way() if first else 0.0)), []
         carried = draft.items[0].since > 0
         t, starts = 0.0 if carried else max(BEFORE, self.lead) if draft.kind == "action" else BEFORE, []
         for item in draft.items:
@@ -175,8 +177,21 @@ class Panel:
         t -= BETWEEN
         if draft.items[-1].more:
             return frames(t), starts
+        way = self.way() if first else 0.0
         quiet = AFTER + (0.8 if draft.look is not None and last else 0.0)       # a look at who listens needs a moment
-        return frames(max(SHORTEST, t + quiet)), starts
+        return frames(max(SHORTEST, t + quiet, way)), starts
+
+    def stops(self) -> list:
+        """The places that a camera move goes through. The last look of a panel without words gets its own shot."""
+        return self.looks[:-1] if len(self.looks) >= 3 and not self.items else self.looks
+
+    def way(self) -> float:
+        """The seconds that the camera needs for its way through the picture."""
+        if self.note.camera not in ("left", "right", "up", "down") or self.far:
+            return 0.0
+        views = [self.spot(stop, 0.8) for stop in self.stops()]
+        far = [math.dist(a[:2], b[:2]) / b[2] for a, b in zip(views, views[1:])]
+        return min(MOST, 1.0 + len(far) * max(far) / FASTEST) if far else 0.0      # every part of the way takes as long as the longest
 
     def views(self, draft: Draft, number: int, count: int, seconds: float, before: tuple | None) -> list[dict]:
         """Camera keys. `before` is the last view of this panel's shot before."""
@@ -276,7 +291,7 @@ class Panel:
         """The camera move that the reader asked for."""
         way, focus = self.note.camera, self.heads.get(speakers[0]) if speakers else looks[-1]
         wide, near = self.whole(focus[0], focus[1]), self.fit(focus[0], focus[1], max(0.62 * self.widest, self.narrowest))
-        stops = looks[:-1] if len(looks) >= 3 and not self.items else looks
+        stops = self.stops() or looks
         if way == "hold":
             return _keys((0, wide), (seconds, self.fit(wide[0], wide[1], 0.965 * wide[2]), "linear"))
         if way == "push":
@@ -367,7 +382,7 @@ def _made(panel: Panel, scene: dict, fade: bool) -> list[dict]:
             keys = _keys((0, panel._other(views[0], before)), *((key["t"], view, key["ease"]) for key, view in zip(keys[1:], views[1:])))
         keys = panel.with_words(keys, words, before, draft.kind in ("action", "impact"))
         before = (keys[-1]["x"], keys[-1]["y"], keys[-1]["w"])
-        said = [motions.Said(item.speaker, t, item.seconds + item.since, item.mouth, item.emotion) for item, t in lines]
+        said = [motions.Said("" if item.inner else item.speaker, t, item.seconds + item.since, item.mouth, item.emotion) for item, t in lines]
         shot_seed = 10 * panel.number + number + 1
         acting = motions.direct(note, panel.place, panel.loose, panel.soft, motions.Moment(
             seconds, number == acting_shot, said, before, [(f"sfx_{item.id}", t) for item, t in words if f"sfx_{item.id}" in panel.known], shot_seed))
@@ -393,10 +408,11 @@ def _items(project) -> dict[str, list[Item]]:
     script, voices = stages.effective(project, "script"), {voice["id"]: voice for voice in project.read("voice")["lines"]}
     read, reading = {text["id"]: text for text in stages.effective(project, "read")["texts"]}, stages.effective(project, "reading")["texts"]
     order, found = {note["id"]: number for number, note in enumerate(reading)}, {}
+    inner = {note["id"] for note in reading if note["kind"] in ("thought", "narration")}
     for line in script["lines"]:
         if not line["cut"]:
             voice = voices[line["id"]]
-            found.setdefault(line["beat"], []).append((order.get(line["text_ids"][0], -1), Item(line["id"], voice["seconds"], line["speaker"], line["emotion"], voice["mouth"])))
+            found.setdefault(line["beat"], []).append((order.get(line["text_ids"][0], -1), Item(line["id"], voice["seconds"], line["speaker"], line["emotion"], voice["mouth"], inner=line["text_ids"][0] in inner)))
     for note in reading:
         if note["kind"] == "sfx" and note["id"] in read:
             text = read[note["id"]]
@@ -452,4 +468,4 @@ def check(project) -> list[str]:
     return validate([Planned(**shot) for shot in stages.effective(project, "shots")["shots"]], project)
 
 
-STAGE = Stage("shots", 4, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)
+STAGE = Stage("shots", 6, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)

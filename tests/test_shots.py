@@ -138,6 +138,19 @@ def test_mouths_move_only_with_their_own_words(make):
     assert opened[0] == pytest.approx(0.20, abs=FRAME) and max(opened) < 2.2 and ann["mouth"][-1][1] == "closed"
 
 
+@pytest.mark.parametrize("kind", ["thought", "narration"])
+def test_lips_stay_closed_while_someone_thinks_or_tells(make, kind):
+    """Someone tells the story over pictures of themselves. The voice is theirs, but nobody says it in the picture."""
+    project = make([{"figures": [person("ann", 150, drawn="closed"), person("bo", 850)]}], [(0, "ann", 2.5)])
+    files.write_json(project.folder / "edits/reading.json", {"texts": {}})
+    reading = project.read("reading")
+    files.write_json(project.folder / "reading.json", {**reading, "texts": [{"id": "x_0", "kind": kind, "speaker": "ann", "english": "a", "emotion": "neutral"}]})
+    assert stages.run(project, "shots").status == "done"
+    shot, = [Planned(**shot) for shot in stages.effective(project, "shots")["shots"]]
+    assert shot.lines[0].id == "l_0" and shot.params["cast"]["ann"]["mouth"] == [[0.0, "closed"]]
+    assert shot.camera[-1].x < 1100, "the picture still shows who thinks"
+
+
 def test_a_figure_without_a_clean_cut_hardly_moves(make):
     project = make([{"figures": [person("ann", 300, motion="shout"), person("bo", 700, motion="fly")]}], [(0, "ann", 2.0)], soft=("ann",), out=("bo",))
     for shot in project.plan:
@@ -256,6 +269,16 @@ def test_a_long_picture_is_seen_from_end_to_end(make, size, axis, lines):
     way = [(shot.camera[0].x, shot.camera[0].y)[axis] for shot in plan]
     assert way == sorted(way) and (plan[-1].camera[-1].x, plan[-1].camera[-1].y)[axis] > way[0], "in the order in which it is read"
     assert all(1.6 - 1e-6 <= shot.seconds <= 4.0 + 1e-6 for shot in plan) or lines
+
+
+@pytest.mark.parametrize("camera, looks, size", [("up", [[500, 850], [500, 150]], (850, 2500)), ("down", [[500, 100], [400, 500], [500, 900]], (850, 2500)), ("right", [[100, 500], [900, 500]], (2400, 500))])
+@pytest.mark.parametrize("lines", [[], [(0, "", 0.9)]])
+def test_the_camera_never_races_through_a_long_picture(make, camera, looks, size, lines):
+    """A short line must not push the camera through a tall picture of a strip in half a second."""
+    shot = make([{"camera": camera, "look": looks}], lines, size=size).plan[0]
+    for a, b in zip(shot.camera, shot.camera[1:]):
+        assert ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 / b.w <= 0.5 * (b.t - a.t) + 0.02, (a, b)
+    assert shot.seconds <= 7.5
 
 
 def test_a_long_picture_of_a_manga_is_seen_from_the_right(make):

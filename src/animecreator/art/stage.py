@@ -10,7 +10,7 @@ from animecreator import files, images, jobs, models, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
-VERSION, LARGEST = 7, 900                               # pixels that the painting model sees at once
+VERSION, LARGEST = 8, 900                               # pixels that the painting model sees at once
 MOST_CHANGED = 0.35                                     # of a panel. With larger balloons a person should know that much of the picture is painted
 
 

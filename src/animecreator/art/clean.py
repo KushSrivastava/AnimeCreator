@@ -95,8 +95,15 @@ def _across(values: np.ndarray, known: np.ndarray, hole: np.ndarray) -> np.ndarr
     return cv2.merge([cv2.resize(channel, (wide, high), interpolation=cv2.INTER_LINEAR) for channel in cv2.split(skin)])
 
 
+def _seen(box, shape) -> bool:
+    x0, y0, x1, y1 = _inside(box, shape)
+    return x1 > x0 and y1 > y0
+
+
 def lettering(picture: np.ndarray, area: Area, areas: list = ()) -> np.ndarray:
     """255 where this lettering and its balloon are. `areas`: all lettering of the panel, because balloons can hang together."""
+    if not _seen(area.bubble or area.text, picture.shape):              # a caption on the paper of a strip, far from its picture
+        return np.zeros(picture.shape[:2], np.uint8)
     if area.bubble:
         found = _balloon(picture, area, areas)
         if found is not None:
@@ -121,10 +128,13 @@ def _balloon(picture: np.ndarray, area: Area, areas: list) -> np.ndarray | None:
     reach = 0.6 * max(shape)                            # tails can be long
     a, b, c, d = _inside([x0 - max(wide, reach), y0 - max(1.2 * high, reach), x1 + max(wide, reach), y1 + max(1.2 * high, reach)], shape)
     part = picture[b:d, a:c]
-    ring = np.zeros(part.shape[:2], np.uint8)
-    for grow, value in ((9, 1), (3, 0)):
-        s, t, u, v = _inside(area.text, shape, grow)
-        ring[max(0, t - b):v - b, max(0, s - a):u - a] = value
+    ring, words = np.zeros(part.shape[:2], np.uint8), _seen(area.text, shape)
+    if words:
+        for grow, value in ((9, 1), (3, 0)):
+            s, t, u, v = _inside(area.text, shape, grow)
+            ring[max(0, t - b):v - b, max(0, s - a):u - a] = value
+    else:                                               # only an edge of the balloon reaches into the picture
+        ring[y0 - b:max(y0 + 1, y1 - high // 3) - b, x0 + wide // 3 - a:max(x0 + wide // 3 + 1, x1 - wide // 3) - a] = 1
     colour = np.median(part[ring > 0], axis=0)
     same = (np.abs(part.astype(np.int16) - colour.astype(np.int16)).max(axis=2) < NEAR).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(same, connectivity=4)
@@ -144,12 +154,13 @@ def _balloon(picture: np.ndarray, area: Area, areas: list) -> np.ndarray | None:
         for i in beside[(beside > 0) & (stats[beside, cv2.CC_STAT_AREA] > 30)]:
             if _is_tail(piece := (labels == i).astype(np.uint8), balloon):       # the outline of the balloon lies between them
                 region[piece > 0] = 255
-    s, t, u, v = area.text
-    held = region[max(0, round(t) - b):round(v) - b, max(0, round(s) - a):round(u) - a]
+    s, t, u, v = _inside(area.text, shape) if words else (x0 + wide // 3, y0, x1 - wide // 3, max(y0 + 1, y1 - high // 3))
+    held = region[max(0, t - b):v - b, max(0, s - a):u - a]
     if not names or not held.size or held.mean() < 0.8 * 255:           # the colour runs into the picture, as with a white balloon before a white sky
         region[:] = 0
-        cv2.ellipse(region, (round((x0 + x1) / 2 - a), round((y0 + y1) / 2 - b)), (round(wide / 2), round(high / 2)), 0, 0, 360, 255, -1)
-        for line in [area.text, *area.lines]:
+        s, t, u, v = area.bubble                        # all of it, also where it lies outside the picture
+        cv2.ellipse(region, (round((s + u) / 2 - a), round((t + v) / 2 - b)), (round((u - s) / 2), round((v - t) / 2)), 0, 0, 360, 255, -1)
+        for line in [line for line in (area.text, *area.lines) if _seen(line, shape)]:
             s, t, u, v = _inside(line, shape, 6)
             region[max(0, t - b):v - b, max(0, s - a):u - a] = 255
     tight = cv2.dilate(region, images.disc(7))
@@ -165,7 +176,7 @@ def _balloon(picture: np.ndarray, area: Area, areas: list) -> np.ndarray | None:
 def _letters(picture: np.ndarray, area: Area) -> np.ndarray:
     """Strokes that differ from the picture behind them."""
     mask = np.zeros(picture.shape[:2], np.uint8)
-    for line in area.lines or [area.text]:
+    for line in [line for line in area.lines or [area.text] if _seen(line, picture.shape)]:
         x0, y0, x1, y1 = _inside(line, picture.shape, max(8, round(0.12 * (line[3] - line[1]))))
         a, b, c, d = _inside((x0, y0, x1, y1), picture.shape, 24)
         around, gap = picture[b:d, a:c], np.zeros((d - b, c - a), np.uint8)
