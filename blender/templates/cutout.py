@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from common import MARGIN, between, load, noise, pixels, soft
+from common import between, load, noise, pixels, soft
 from templates import face
 
 LIMIT = 8.0
@@ -69,23 +69,26 @@ class Figure:
 
         features = [part for part in [self.mouth, *self.eyes] if part]
         wide, count = self.x1 - self.x0, self.wish.get("grid", 40)
-        rim = MARGIN if self.layer["role"] == "plate" else 0.0
-        columns = lines(self.x0 - rim * wide, self.x1 + rim * wide, count, [(p["x"], p["w"]) for p in features])
-        rows = lines(self.y0 - rim * self.height, self.y1 + rim * self.height, min(150, max(24, round(count * self.height / wide))),
+        rim = self.common.rim(self.layer)
+        columns = lines(self.x0 - rim[0], self.x1 + rim[2], count, [(p["x"], p["w"]) for p in features])
+        rows = lines(self.y0 - rim[1], self.y1 + rim[3], min(150, max(24, round(count * self.height / wide))),
                      [(p["y"], p["h"] * 1.1) for p in features])
         x, y = np.meshgrid(columns, rows)
         points = np.stack([x.ravel(), y.ravel()], 1)
         uv = np.stack([(points[:, 0] - self.x0) / wide, 1 - (points[:, 1] - self.y0) / self.height], 1)
 
         picture = pixels(self.layer["png"])
-        alpha = picture[..., 3] if picture.shape[2] == 4 and not rim else np.ones(picture.shape[:2])
-        px = np.round((columns - self.x0) / wide * alpha.shape[1]).astype(int)
-        py = np.round((rows - self.y0) / self.height * alpha.shape[0]).astype(int)
+        alpha = picture[..., 3] if picture.shape[2] == 4 else np.ones(picture.shape[:2])
+        size = alpha.shape[1] / wide
+        left, top, right, bottom = (math.ceil(part * size) for part in rim)
+        alpha = np.pad(alpha, ((top, bottom), (left, right)), "symmetric")          # the rim is a mirror, so it is empty where the picture is
+        px = left + np.round((columns - self.x0) * size).astype(int)
+        py = top + np.round((rows - self.y0) * size).astype(int)
         faces, across = [], len(columns)
         for r in range(len(rows) - 1):
             strip = alpha[max(0, py[r] - 1):max(0, py[r + 1]) + 1]
             for c in range(across - 1):
-                if rim or strip[:, max(0, px[c] - 1):px[c + 1] + 1].max(initial=0) > 0:
+                if strip[:, max(0, px[c] - 1):px[c + 1] + 1].max(initial=0) > 0:
                     a = r * across + c
                     faces.append((a, a + 1, a + across + 1, a + across))
         return points, np.array(faces), uv

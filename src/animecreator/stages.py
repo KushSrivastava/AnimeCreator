@@ -25,7 +25,7 @@ class Stage:
 
 @dataclass(frozen=True)
 class StageResult:
-    status: str                                 # done, skipped, stale, waiting, failed, unchecked or new
+    status: str                                 # done, skipped, stale, waiting, failed, unchecked, new, or stopped: it began and did not end
     seconds: float = 0.0
     error: dict | None = None
 
@@ -43,14 +43,22 @@ def _fingerprint(project, stage: Stage) -> str:
     return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs)
 
 
+def _results(project, stage: Stage) -> str:
+    return files.digest(*[project.folder / name for name in stage.outputs])
+
+
 def _saved(project, name: str) -> dict:
     path = project.folder / "state" / f"{name}.json"
     return files.read_json(path) if path.exists() else {}
 
 
+def _save(project, name: str, result: StageResult, **more) -> None:
+    files.write_json(project.folder / "state" / f"{name}.json", {**asdict(result), **more})
+
+
 def _is_current(project, stage: Stage, saved: dict) -> bool:
     return (saved.get("status") in FINISHED and saved.get("inputs") == _fingerprint(project, stage)
-            and all((project.folder / name).exists() for name in stage.outputs))
+            and saved.get("outputs") == _results(project, stage) and all((project.folder / name).exists() for name in stage.outputs))
 
 
 def run(project, name: str, force: bool = False) -> StageResult:
@@ -59,6 +67,7 @@ def run(project, name: str, force: bool = False) -> StageResult:
         return StageResult("skipped")
     inputs, start = _fingerprint(project, stage), time.monotonic()
     status, error = "done", None
+    _save(project, name, StageResult("stopped"))                # true until the stage ends, whatever happens to this program
     try:
         stage.run(project)
         problems = stage.check(project)
@@ -75,7 +84,7 @@ def run(project, name: str, force: bool = False) -> StageResult:
         status, error = "failed", AppError("unexpected", f"{name} stopped: {type(problem).__name__}: {problem}.",
                                            f"The details are in {log}.").as_dict()
     result = StageResult(status, round(time.monotonic() - start, 2), error)
-    files.write_json(project.folder / "state" / f"{name}.json", {**asdict(result), "inputs": inputs})
+    _save(project, name, result, inputs=inputs, outputs=_results(project, stage))
     return result
 
 

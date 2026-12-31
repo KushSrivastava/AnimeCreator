@@ -8,16 +8,18 @@ New-Item -ItemType Directory -Force $tools, "$root\models\files" | Out-Null
 
 foreach ($part in @(@{ name = 'uv'; need = 'uv.exe'; from = 'uv' }, @{ name = 'ffmpeg'; need = 'bin\ffmpeg.exe'; from = 'ffmpeg' })) {
   $to = "$tools\$($part.name)"
-  if (Test-Path "$to\$($part.need)") { continue }
+  if (Test-Path -LiteralPath "$to\$($part.need)") { continue }
   $from = "$ToolsFrom\$($part.from)"
-  if (-not (Test-Path "$from\$($part.need)")) { throw "$($part.name) was not found in $from. Give the folder that holds it: .\setup.ps1 -ToolsFrom <folder>" }
-  Copy-Item $from $to -Recurse -Force
+  if (-not (Test-Path -LiteralPath "$from\$($part.need)")) { throw "$($part.name) was not found in $from. Give the folder that holds it: .\setup.ps1 -ToolsFrom <folder>" }
+  foreach ($old in $to, "$to.part") { if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force } }   # half a copy of a stopped run
+  Copy-Item -LiteralPath $from "$to.part" -Recurse -Force
+  Move-Item -LiteralPath "$to.part" $to
   "copied $($part.name)"
 }
 
 # Everything Python stays in this folder too.
 $env:UV_PYTHON_INSTALL_DIR = "$tools\python"; $env:UV_CACHE_DIR = "$tools\uv-cache"; $env:UV_PYTHON_PREFERENCE = 'only-managed'
-Push-Location $root
+Push-Location -LiteralPath $root
 try {
   & "$tools\uv\uv.exe" sync --quiet
   if ($LASTEXITCODE) { throw "The Python packages could not be installed. Check the internet connection and run setup again." }
@@ -25,17 +27,17 @@ try {
 } finally { Pop-Location }
 
 if ($Models) {
-  $list = (Get-Content "$root\models\manifest.json" -Raw -Encoding utf8 | ConvertFrom-Json).models
-  $wanted = @($list | Where-Object { $f = "$root\models\files\$($_.file)"; -not (Test-Path $f) -or (Get-Item $f).Length -ne $_.bytes })
+  $list = (Get-Content -LiteralPath "$root\models\manifest.json" -Raw -Encoding utf8 | ConvertFrom-Json).models
+  $wanted = @($list | Where-Object { $f = "$root\models\files\$($_.file)"; -not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).Length -ne $_.bytes })
   $get = @('-L', '-Z', '--parallel-max', '3', '--retry', '3', '--fail', '-sS')
   foreach ($m in $wanted) {
     $f = "$root\models\files\$($m.file)"; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
-    if ($m.copy_from -and (Test-Path $m.copy_from)) { Copy-Item $m.copy_from $f -Force } elseif ($m.url) { $get += @('-C', '-', '-o', $f, $m.url) }
+    if ($m.copy_from -and (Test-Path -LiteralPath $m.copy_from)) { Copy-Item -LiteralPath $m.copy_from $f -Force } elseif ($m.url) { $get += @('-C', '-', '-o', $f, $m.url) }
   }
   if ($get -contains '-o') { & curl.exe @get; if ($LASTEXITCODE) { throw "A model could not be downloaded. Run setup again: it continues where it stopped." } }
   foreach ($m in $list) {
     $f = "$root\models\files\$($m.file)"
-    if ($m.sha256 -and (Get-FileHash $f -Algorithm SHA256).Hash -ne $m.sha256) { Remove-Item $f; throw "$($m.file) was damaged on the way and has been removed. Run setup again." }
+    if ($m.sha256 -and (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $m.sha256) { Remove-Item -LiteralPath $f; throw "$($m.file) was damaged on the way and has been removed. Run setup again." }
   }
   "$($list.Count) model files are ready"
 }

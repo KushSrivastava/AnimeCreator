@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from animecreator import ROOT
+from animecreator import ROOT, jobs
 from animecreator.animate import blender, fallback
 from animecreator.errors import AppError
 from animecreator.schema import CameraKey, Layer, Shot, ShotArt
@@ -53,8 +53,10 @@ def test_the_licence_travels_with_the_copied_code():
 
 @pytest.mark.parametrize("draft, size", [(True, (1280, 720)), (False, (1920, 1080))])
 def test_clip_has_exact_frames_size_and_rate(tmp_path, draft, size):
-    folder = tmp_path / "my [манга] 日本 test"
+    folder = tmp_path / "my [манга] 日本 100% #1 {a} test"
+    save(folder / "tier-c-old" / "plate.png", landscape())                  # left behind by a run that was killed
     result = fallback.render(shot(seconds=7 / 24), art(folder), folder / "SH01.mp4", draft)
+    assert sorted(path.name for path in folder.iterdir()) == ["SH01.mp4", "ball.png", "plate.png"], "its working files must be gone"
     seen = about(folder / "SH01.mp4")
     assert (seen["width"], seen["height"], seen["r_frame_rate"], int(seen["nb_read_frames"])) == (*size, "24/1", 7)
     assert seen["pix_fmt"] == "yuv420p"
@@ -112,6 +114,16 @@ def test_both_tiers_show_the_same_shot(tmp_path):
         assert np.abs(b - c[number]).mean() < 5, number
 
 
+@pytest.mark.blender
+@pytest.mark.parametrize("effect", [{"type": "vignette", "alpha": 0.4}, {"type": "tint", "colour": "#1a1020", "alpha": 0.4}], ids=lambda effect: effect["type"])
+def test_both_tiers_darken_a_picture_alike(tmp_path, effect):
+    work = shot(camera=[CameraKey(x=600, y=337.5, w=1200)], params={"fx": [{"at": 0, "dur": 0.5, "fade": 0, **effect}]})
+    grey = Layer(id="plate", png=save(tmp_path / "grey.png", np.full((675, 1200, 3), 150, np.uint8)), box=(0, 0, 1200, 675))
+    b, c = (film(tier, tmp_path, work, ShotArt(width=1200, height=675, layers=[grey]))[6] for tier in "bc")
+    for name, place in {"corner": np.s_[:60, :100], "side": np.s_[240:300, :60], "middle": np.s_[240:300, 450:510]}.items():
+        assert c[place].mean() == pytest.approx(b[place].mean(), abs=8), name
+
+
 @pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
 def test_a_near_layer_never_shows_where_the_art_ends(tmp_path, tier):
     """The strip is cut off by the right edge of the panel. The camera wants to go too far to the right."""
@@ -160,3 +172,61 @@ def test_a_small_lamp_does_not_light_the_whole_picture(tmp_path):
     none, small, large = film("none", 0), film("small", 50), film("large", 600)
     little, much = (small - none).mean(), (large - none).mean()
     assert much > 5 and little < 0.1 * much, (little, much)
+
+
+def test_a_clip_that_cannot_be_read_is_not_delivered(tmp_path, monkeypatch):
+    broken, out = tmp_path / "broken.mp4", tmp_path / "a.mp4"
+    broken.write_bytes(b"half a clip")
+    out.write_bytes(b"the good clip of before")
+    monkeypatch.setattr(jobs, "run_worker", lambda *_: {"clip": str(broken), "peak_mb": 1})
+    with pytest.raises(AppError) as error:
+        fallback.render(shot(), art(tmp_path), out, True)
+    assert error.value.code == "tier_c_failed" and error.value.retry
+    assert out.read_bytes() == b"the good clip of before"
+
+
+def test_a_wide_picture_stays_sharp_in_a_close_view(tmp_path):
+    """The renderer makes pictures smaller that are much wider than the film. In a close view that would blur the ink lines."""
+    lines = np.full((900, 3200, 3), 235, np.uint8)
+    lines[:, (np.arange(3200) // 3) % 2 == 0] = 30                           # ink lines, 3 pixels wide
+    drawn = ShotArt(width=3200, height=900, layers=[Layer(id="plate", png=save(tmp_path / "plate.png", lines), box=(0, 0, 3200, 900))])
+    fallback.render(shot(seconds=1 / 24, camera=[CameraKey(x=1600, y=450, w=800)], params={}), drawn, tmp_path / "a.mp4")
+    subprocess.run([str(BIN / "ffmpeg.exe"), "-v", "error", "-i", str(tmp_path / "a.mp4"), str(tmp_path / "a.png")], check=True)
+    row = load(tmp_path / "a.png")[500, 600:1300].astype(int).mean(axis=1)
+    assert np.percentile(row, 90) - np.percentile(row, 10) > 190, "source: 205"
+
+
+def film(tier, folder, work, drawn) -> list[np.ndarray]:
+    if tier == "c":
+        fallback.render(work, drawn, folder / "a.mp4", True)
+        return frames(folder / "a.mp4", folder / "a")
+    blender.render(blender.plan(work, drawn, draft=True), folder / "b")
+    return [look(path) for path in sorted((folder / "b").glob("0*.png"))]
+
+
+def solid(folder, name, box, depth, role) -> Layer:
+    size = (box[3] - box[1], box[2] - box[0])
+    return Layer(id=name, png=save(folder / f"{name}.png", np.dstack([np.full((*size, 3), RED, np.uint8), np.full(size, 255, np.uint8)])),
+                 box=box, depth=depth, role=role)
+
+
+both_tiers = pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
+
+
+@both_tiers
+def test_pulling_out_never_shows_the_ends_of_a_near_strip(tmp_path, tier):
+    """A near layer shrinks faster than the rest when the camera goes back. Here it runs from edge to edge of the panel."""
+    ground = solid(tmp_path, "ground", (0, 575, 1200, 675), -0.3, "front")
+    camera = [CameraKey(t=0, x=600, y=500, w=600), CameraKey(t=2 / 24, x=600, y=337, w=1200, ease="linear")]
+    last = film(tier, tmp_path, shot(seconds=3 / 24, camera=camera, params={}), art(tmp_path, ground, depth=0))[-1]
+    red = np.abs(last - RED).max(axis=2) < 60
+    assert red[-8:].all(axis=0)[2:-2].all(), "the strip must reach both edges of the picture"
+
+
+@both_tiers
+def test_a_shake_does_not_lift_a_figure_off_the_edge_that_cuts_it(tmp_path, tier):
+    man = solid(tmp_path, "man", (500, 200, 700, 675), 0.0, "cast")
+    params = {"cast": {"man": {"breath": 0, "sway": 0}}, "fx": [{"type": "shake", "at": 0, "dur": 0.5, "power": 2}]}
+    seen = film(tier, tmp_path, shot(camera=[CameraKey(x=600, y=337, w=1200)], params=params), art(tmp_path, man, depth=0))
+    gaps = [539 - np.nonzero(np.abs(picture[:, 480] - RED).max(axis=1) < 60)[0].max() for picture in seen]
+    assert len(seen) == 12 and max(gaps) <= 1, gaps

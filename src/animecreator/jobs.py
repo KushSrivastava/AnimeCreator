@@ -1,7 +1,9 @@
 """One heavy program at a time, and workers that give their memory back by ending."""
+import ctypes
 import importlib
 import msvcrt
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +21,8 @@ from animecreator.errors import AppError
 LOCK = ROOT / "tools" / "heavy.lock"
 _BYTE = 1 << 20                     # the locked byte lies behind the label, so others can still read the label
 _mine = threading.local()
+_kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel.CreateJobObjectW.restype = ctypes.c_void_p
 
 
 def free_gb() -> float:
@@ -83,6 +87,41 @@ def _wait_for_memory(label: str, warn_gb: float, stop_gb: float, deadline: float
         time.sleep(min(2, max(0.1, deadline - time.monotonic())))
 
 
+class Awake:
+    """Seconds that this program was really running. While the laptop sleeps nobody looks at it, so a long gap is not counted."""
+
+    def __init__(self):
+        self.passed, self._last = 0.0, time.monotonic()
+
+    def look(self) -> float:
+        now = time.monotonic()
+        self.passed, self._last = self.passed + min(now - self._last, 3.0), now
+        return self.passed
+
+
+def _family() -> ctypes.c_void_p:
+    """A Windows job object. Windows ends everything in it when its last owner is gone, and this program is the only owner."""
+    if not hasattr(_family, "handle"):
+        limits = ctypes.create_string_buffer(144)                   # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        struct.pack_into("<I", limits, 16, 0x2000)                  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        handle = ctypes.c_void_p(_kernel.CreateJobObjectW(None, None))
+        if not handle or not _kernel.SetInformationJobObject(handle, 9, limits, len(limits)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        _family.handle = handle
+    return _family.handle
+
+
+def start(command: list[str], creationflags: int = 0, **options) -> subprocess.Popen:
+    """Start a program that ends when this one ends, also when this one is killed."""
+    process = subprocess.Popen(command, creationflags=creationflags | 0x4, **options)       # it waits, so nothing escapes the family
+    if not _kernel.AssignProcessToJobObject(_family(), ctypes.c_void_p(int(process._handle))):
+        problem = ctypes.WinError(ctypes.get_last_error())
+        process.kill()
+        raise problem
+    psutil.Process(process.pid).resume()
+    return process
+
+
 def stop_tree(pid: int) -> None:
     """End a program that we started, with everything it started."""
     try:
@@ -103,14 +142,20 @@ def run_worker(module: str, job: dict, timeout: int) -> dict:
     with tempfile.TemporaryDirectory(prefix="ac-") as folder:
         ask, answer = Path(folder, "ask.json"), Path(folder, "answer.json")
         files.write_json(ask, job)
-        process = subprocess.Popen([sys.executable, "-m", "animecreator.jobs", module, str(ask), str(answer)],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
+        process = start([sys.executable, "-m", "animecreator.jobs", module, str(ask), str(answer)],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
+        clock, said = Awake(), None
         try:
-            said = process.communicate(timeout=timeout)[1]
-        except subprocess.TimeoutExpired:
-            stop_tree(process.pid)
-            process.communicate()
-            raise AppError("worker_timeout", f"{module} did not finish within {timeout} seconds.", "Try again.", retry=True) from None
+            while said is None:
+                try:
+                    said = process.communicate(timeout=1)[1]
+                except subprocess.TimeoutExpired:
+                    if clock.look() > timeout:
+                        raise AppError("worker_timeout", f"{module} did not finish within {timeout} seconds.", "Try again.", retry=True) from None
+        finally:
+            if process.poll() is None:
+                stop_tree(process.pid)
+                process.communicate()
         if not answer.exists():
             last = said.strip().splitlines()[-1] if said.strip() else f"exit code {process.returncode}"
             raise AppError("worker_died", f"{module} stopped without an answer: {last}.", "Free some memory and try again.", retry=True)

@@ -44,6 +44,15 @@ def test_no_empty_edge_even_when_the_camera_asks_for_too_much(tmp_path, template
         assert frame(tmp_path / "out", number).min() > 50, f"frame {number} shows an empty part"
 
 
+def test_a_very_near_part_of_a_depth_map_limits_the_camera(tmp_path):
+    camera = [CameraKey(t=0, x=70, y=90, w=133), CameraKey(t=2 / 24, x=253, y=90, w=133, ease="linear")]
+    white = save(tmp_path / "depth.png", np.full((H, W, 3), 255, np.uint8))
+    params = {"depth_map": {"layer": "plate", "png": str(white), "near": -0.4, "far": 0.5}}
+    work = job([plate(tmp_path, np.maximum(landscape(), 120))], camera, frames=3, template="depth_plate", params=params)
+    blender.render(work, tmp_path / "out")
+    assert min(frame(tmp_path / "out", number).min() for number in (1, 2, 3)) > 50
+
+
 @pytest.mark.parametrize("template", ["parallax", "depth_plate"])
 def test_at_rest_the_frame_is_the_source(tmp_path, template):
     ramp = cv2.GaussianBlur(np.random.default_rng(3).integers(0, 255, (H, W, 3), np.uint8), (0, 0), 12)

@@ -5,7 +5,9 @@ smoke is left out. The view is worked out here for each frame and layer, so both
 """
 import math
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -15,6 +17,7 @@ import numpy as np
 import psutil
 
 from animecreator import ROOT, files, jobs
+from animecreator.animate import clips
 from animecreator.errors import AppError
 from animecreator.schema import Layer, RenderResult, Shot, ShotArt
 
@@ -22,6 +25,8 @@ VENDOR = ROOT / "src/animecreator/vendor/anime_director"
 FPS, SIZE = 24, (1920, 1080)
 ASPECT = SIZE[0] / SIZE[1]
 MARGIN = 0.12                                           # plates go on, mirrored, this far beyond their edge
+CUT = 0.06                                              # and other layers where the panel cuts them off, by this part of its width
+PLATE = 1.12                                            # the renderer keeps pictures as wide as the film, times its zoom, times this
 OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
 LINE, SLIT = 0.1, 0.02                                  # what is left of the height of a closed mouth, and of the white of a closed eye
 LASH = 0.16                                             # the upper part of an eye that keeps its thickness: the line of the lid
@@ -29,16 +34,23 @@ LASH = 0.16                                             # the upper part of an e
 
 def render(shot: Shot, art: ShotArt, out: Path, draft: bool = False) -> RenderResult:
     """Make the clip `out` (an MP4 without sound). A draft is 1280 x 720."""
-    out = Path(out).resolve()
-    work, frames = out.with_name(f"{out.stem}.parts"), round(shot.seconds * FPS)
-    work.mkdir(parents=True, exist_ok=True)
-    plan = {"project": {"id": shot.id, "fps": FPS, "size": list(SIZE), "seed": shot.seed, "cadence": 1}, "cast": {}, "audio": {},
-            "shots": [{"id": shot.id, "dur": frames / FPS, "camera": "locked", "layers": _layers(shot, art, work, frames), "fx": _effects(shot, art)}]}
-    with jobs.turn(f"tier C, shot {shot.id}"):
+    out, frames = Path(out).resolve(), round(shot.seconds * FPS)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with (jobs.turn(f"tier C, shot {shot.id}"),
+          tempfile.TemporaryDirectory(prefix="tier-c-", dir=out.parent, ignore_cleanup_errors=True) as work):
+        for old in out.parent.glob("tier-c-*"):             # left behind by a run that was killed; only one runs at a time
+            if old != Path(work):
+                shutil.rmtree(old, ignore_errors=True)
+        layers, zoom = _layers(shot, art, Path(work), frames)
+        plan = {"project": {"id": shot.id, "fps": FPS, "size": list(SIZE), "seed": shot.seed, "cadence": 1}, "cast": {}, "audio": {},
+                "shots": [{"id": shot.id, "dur": frames / FPS, "camera": {"from": [0, 0, zoom, 0], "to": [0, 0, zoom, 0]}, "layers": layers,
+                           "fx": _effects(shot, art, zoom)}]}
         start = time.monotonic()
-        answer = jobs.run_worker(__name__, {"plan": plan, "base": str(work), "scale": 2 / 3 if draft else 1.0}, 120 + 5 * frames)
-        seconds = time.monotonic() - start
-    files.replace(Path(answer["clip"]), out)
+        answer = jobs.run_worker(__name__, {"plan": plan, "base": work, "scale": 2 / 3 if draft else 1.0}, 120 + 5 * frames)
+        seconds, found = time.monotonic() - start, clips.about(Path(answer["clip"]))[0]
+        if found != frames:
+            raise AppError("tier_c_failed", f"The clip of shot {shot.id} holds {found} of {frames} frames.", "Try again.", retry=True)
+        files.replace(Path(answer["clip"]), out)
     return RenderResult(frames=frames, drawn=frames, seconds=round(seconds, 2), seconds_per_frame=round(seconds / frames, 3), peak_mb=answer["peak_mb"])
 
 
@@ -97,30 +109,45 @@ def _noise(seed: int, t: float) -> float:
     return float(np.sin(speed * t * 2 * math.pi + phase).mean())
 
 
+def _room(roll: float) -> tuple[float, float]:
+    """How wide and how high a view of width 1 is. A turned view needs more room."""
+    turn = math.radians(abs(roll))
+    return math.cos(turn) + math.sin(turn) / ASPECT, math.cos(turn) / ASPECT + math.sin(turn)
+
+
+def _cut_sides(layer: Layer, art: ShotArt) -> tuple:
+    """Where a layer ends with the art: left, top, right, bottom."""
+    return layer.box[0] < 2, layer.box[1] < 2, layer.box[2] > art.width - 2, layer.box[3] > art.height - 2
+
+
 class View:
     def __init__(self, shot: Shot, art: ShotArt):
         self.size, self.keys = (art.width, art.height), sorted((key.model_dump() for key in shot.camera), key=lambda key: key["t"])
-        self.ends = {(layer.depth, (layer.box[0] < 2, layer.box[1] < 2, layer.box[2] > art.width - 2, layer.box[3] > art.height - 2))
-                     for layer in art.layers}                # sides where a layer ends with the art: left, top, right, bottom
-        rest = shot.params.get("rest")
+        rest, self.ends = shot.params.get("rest"), []
         self.rest = self._inside(*((rest["x"], rest["y"], rest["w"], rest.get("roll", 0.0)) if rest else self._key(0.0)))
+        bent = shot.params["depth_map"] if shot.template == "depth_plate" else {"layer": None}
+        self.ends = [(min(layer.depth, bent["near"]) if layer.id == bent["layer"] else layer.depth, _cut_sides(layer, art)) for layer in art.layers]
 
     def _key(self, t: float) -> list[float]:
         return _between(self.keys, t, ("x", "y", "w", "roll"))
 
     def _inside(self, x, y, w, roll) -> tuple:
-        turn = math.radians(abs(roll))
-        wide, high = math.cos(turn) + math.sin(turn) / ASPECT, math.cos(turn) / ASPECT + math.sin(turn)
+        wide, high = _room(roll)
         w = min(w, self.size[0] / wide, self.size[1] / high)
+        for depth, (left, top, right, bottom) in self.ends:     # going back, a near layer gets small faster than the rest
+            if left and right:
+                w = min(w, self.size[0] * (1 + depth) / wide - depth * self.rest[2])
+            if top and bottom:
+                w = min(w, self.size[1] * (1 + depth) / high - depth * self.rest[2])
         half_w, half_h = w * wide / 2, w * high / 2
         return min(max(x, half_w), self.size[0] - half_w), min(max(y, half_h), self.size[1] - half_h), w, roll
 
     def at(self, t: float) -> tuple:
         x, y, w, roll = self._inside(*self._key(t))
-        place = [x, y]
+        place, (wide, tall) = [x, y], _room(roll)
         for depth, sides in self.ends:
             half = (w + depth * self.rest[2]) / 2
-            for axis, span in enumerate((half, half / ASPECT)):
+            for axis, span in enumerate((half * wide, half * tall)):
                 low = self.rest[axis] * -depth + span if sides[axis] else -math.inf
                 high = self.rest[axis] + (self.size[axis] - self.rest[axis]) * (1 + depth) - span if sides[axis + 2] else math.inf
                 place[axis] = min(max(place[axis], low), high) if low <= high else (low + high) / 2
@@ -149,19 +176,30 @@ def _write(path: Path, picture: np.ndarray) -> str:
     return path.name
 
 
-def _layers(shot: Shot, art: ShotArt, work: Path, frames: int) -> list[dict]:
+def _with_rim(picture: np.ndarray, layer: Layer, art: ShotArt) -> tuple[np.ndarray, int, int]:
+    """The picture goes on, mirrored, where the camera may look past its end. Also returns what was added on the left and at the top."""
+    high, wide = picture.shape[:2]
+    if layer.role == "plate":
+        left = right = round(MARGIN * wide)
+        top = bottom = round(MARGIN * high)
+    else:
+        size = wide / (layer.box[2] - layer.box[0])
+        left, top, right, bottom = (round(CUT * art.width * size) * cut for cut in _cut_sides(layer, art))
+    return cv2.copyMakeBorder(picture, top, bottom, left, right, cv2.BORDER_REFLECT), left, top
+
+
+def _layers(shot: Shot, art: ShotArt, work: Path, frames: int) -> tuple[list[dict], float]:
+    """The layers for the renderer, and the zoom that makes it keep their full sharpness. Places and sizes are divided by that zoom."""
     view, result = View(shot, art), []
-    views = [view.at(i / FPS) for i in range(frames)]
+    views, widest = [view.at(i / FPS) for i in range(frames)], []
     cast = {name: (wish, shot.seed * 100 + number) for number, (name, wish) in enumerate(sorted(shot.params.get("cast", {}).items()))}
     for layer in sorted(art.layers, key=lambda layer: -layer.depth):
-        picture, high = _read(layer.png), layer.box[3] - layer.box[1]
+        source = _read(layer.png)
         wish, seed = cast.get(layer.id, ({"breath": 0, "sway": 0}, 0))
-        if layer.role == "plate":
-            rim_y, rim_x = round(MARGIN * picture.shape[0]), round(MARGIN * picture.shape[1])
-            high *= 1 + 2 * rim_y / picture.shape[0]
-            made = {"src": _write(work / f"{layer.id}.png", cv2.copyMakeBorder(picture, rim_y, rim_y, rim_x, rim_x, cv2.BORDER_REFLECT_101))}
-        else:
-            made = _faces(layer, picture, wish, seed, work, frames, shot.cadence)
+        picture, left, top = _with_rim(source, layer, art)
+        size = (layer.box[2] - layer.box[0]) / source.shape[1]                      # pixels of the art for one pixel of the picture
+        high, middle = picture.shape[0] * size, (left + source.shape[1] / 2, top + source.shape[0] / 2)
+        made = _faces(layer, source, wish, seed, work, frames, shot.cadence, lambda face, layer=layer: _with_rim(face, layer, art)[0])
         tracks = {"x": [], "y": [], "scale": [], "rot": []}
         for i, seen in enumerate(views):
             steps = wish.get("cadence", shot.cadence)
@@ -171,10 +209,14 @@ def _layers(shot: Shot, art: ShotArt, work: Path, frames: int) -> list[dict]:
             values = (sx - 0.5 / SIZE[0], sy - 0.5 / SIZE[1], scale * unit * ASPECT * high, turn + seen[3])
             for track, value in zip(tracks.values(), values):
                 track.append([(i - 0.5) / FPS, round(value, 7), "hold"])
-        tall, broad = picture.shape[0] * high / (layer.box[3] - layer.box[1]), picture.shape[1] * high / (layer.box[3] - layer.box[1])
         result.append({"name": layer.id, "depth": 1.0, "cadence": 1, "pos": [0.5, 0.5], "height": 1.0,
-                       "anchor": [0.5 - 0.5 / broad, 0.5 - 0.5 / tall], "anim": tracks, **made})
-    return result
+                       "anchor": [(middle[0] - 0.5) / picture.shape[1], (middle[1] - 0.5) / picture.shape[0]], "anim": tracks, **made})
+        widest.append(max(key[1] for key in tracks["scale"]) * picture.shape[1] / picture.shape[0] / ASPECT)     # in widths of the film
+    zoom = max(1.0, *(wide / PLATE for wide in widest))
+    for tracks in (layer["anim"] for layer in result):
+        for name, middle in (("x", 0.5), ("y", 0.5), ("scale", 0.0)):
+            tracks[name] = [[t, round(middle + (value - middle) / zoom, 7), hold] for t, value, hold in tracks[name]]
+    return result, zoom
 
 
 def _pose(layer: Layer, wish: dict, seed: int, t: float) -> tuple[float, float, float, float]:
@@ -199,11 +241,11 @@ def _pose(layer: Layer, wish: dict, seed: int, t: float) -> tuple[float, float, 
 
 # ---- mouths and eyes: one picture for each state that the shot needs
 
-def _faces(layer: Layer, picture: np.ndarray, wish: dict, seed: int, work: Path, frames: int, cadence: int) -> dict:
+def _faces(layer: Layer, picture: np.ndarray, wish: dict, seed: int, work: Path, frames: int, cadence: int, finish) -> dict:
     points, mouth_keys = wish.get("points", {}), wish.get("mouth", [])
     mouth, eyes = points.get("mouth"), points.get("eyes", [])
     if not mouth and not eyes:
-        return {"src": _write(work / f"{layer.id}.png", picture)}
+        return {"src": _write(work / f"{layer.id}.png", finish(picture))}
     blinks, steps = wish.get("blink", _blink_times(seed, frames / FPS) if eyes else []), wish.get("cadence", cadence)
     sprites, states = {}, []
     for i in range(frames):
@@ -211,7 +253,7 @@ def _faces(layer: Layer, picture: np.ndarray, wish: dict, seed: int, work: Path,
         said = [state for at, state in mouth_keys if at <= t + 1e-6] or [state for _, state in mouth_keys[:1]] or ["open"]
         state = f"{said[-1] if mouth else 'open'}-{_eye(blinks, t)}"
         if state not in sprites:
-            sprites[state] = _write(work / f"{layer.id}-{state}.png", _face(layer, picture, mouth, eyes, *state.split("-")))
+            sprites[state] = _write(work / f"{layer.id}-{state}.png", finish(_face(layer, picture, mouth, eyes, *state.split("-"))))
         states.append([(i - 0.5) / FPS, state])
     return {"sprites": sprites, "state": states}
 
@@ -284,7 +326,16 @@ def _open_mouth(picture: np.ndarray, part: dict, opening: float) -> None:
 
 # ---- effects
 
-def _effects(shot: Shot, art: ShotArt) -> list[dict]:
+GAMMA = 2.2                                             # Blender mixes light, this renderer mixes finished colours
+
+
+def _tinted(colour: str, alpha: float) -> str:
+    """What Blender makes of middle grey under this colour. The renderer multiplies the picture by twice its tint colour."""
+    parts = (int(colour.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return "#" + "".join(f"{round(255 * ((1 - alpha) * 0.5 ** GAMMA + alpha * part ** GAMMA) ** (1 / GAMMA)):02x}" for part in parts)
+
+
+def _effects(shot: Shot, art: ShotArt, zoom: float) -> list[dict]:
     view, result = View(shot, art), []
     behind_first = sorted(art.layers, key=lambda layer: -layer.depth)
     for number, wish in enumerate(shot.params.get("fx", [])):
@@ -301,16 +352,16 @@ def _effects(shot: Shot, art: ShotArt) -> list[dict]:
         elif kind == "flash":
             made["opacity"] = wish.get("strength", 0.9)
         elif kind == "shake":
-            made["amount"] = wish.get("power", 1.0)
+            made["amount"] = wish.get("power", 1.0) / zoom
         elif kind == "glow":
             # There is only a bloom over the whole frame here, so a lamp counts by the part of the frame that it lights.
             made["amount"] = 0.5 * wish.get("strength", 0.8) * min(1.0, 2 * wish.get("r", 200) / view.at(at)[2])
         elif kind == "light_rays":
             made |= {"x": x, "amount": 1.5 * wish.get("strength", 0.28)}
         elif kind == "tint":
-            made["amount"] = wish.get("alpha", 0.3)
+            made |= {"amount": 1.0, "color": _tinted(wish.get("colour", "#203060"), wish.get("alpha", 0.3))}
         elif kind == "vignette":
-            made["amount"] = 1.4 * wish.get("alpha", 0.45)
+            made["amount"] = 0.9 * (1 - (1 - wish.get("alpha", 0.45)) ** (1 / GAMMA))       # 0.9 fits the two shapes to each other
         elif kind != "impact":
             continue                                    # smoke and smear are not known to this renderer
         further = [layer.id for layer in behind_first if layer.depth > wish.get("depth", -1)]

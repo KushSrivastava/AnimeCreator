@@ -3,6 +3,7 @@ import subprocess
 import sys
 import time
 
+import psutil
 import pytest
 
 from animecreator import files, jobs
@@ -92,6 +93,10 @@ def worker(tmp_path, monkeypatch):
     (tmp_path / "toy_worker.py").write_text(
         "import os, time\nfrom animecreator.errors import AppError\n"
         "def work(job):\n"
+        "    if job.get('tell'):\n"
+        "        import subprocess, sys\n"
+        "        child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        "        open(job['tell'], 'w').write(f'{os.getpid()} {child.pid}')\n"
         "    if job.get('sleep'): time.sleep(job['sleep'])\n"
         "    if job.get('bad'): raise AppError('no_model', 'The model is missing.', 'Run setup.')\n"
         "    if job.get('die'): os._exit(3)\n"
@@ -112,3 +117,40 @@ def test_worker_problems_become_clear_errors(worker, job, code):
     with pytest.raises(AppError) as error:
         jobs.run_worker(worker, {"text": "", **job}, timeout=4)
     assert error.value.code == code
+
+
+APP = """
+import sys
+from pathlib import Path
+from animecreator import jobs
+jobs.LOCK = Path(sys.argv[1])
+with jobs.turn("render", stop_gb=0):
+    jobs.run_worker("toy_worker", {"text": "", "tell": sys.argv[2], "sleep": 60}, 90)
+"""
+
+
+def test_a_killed_app_takes_its_programs_along(worker, lock, tmp_path):
+    """Otherwise a worker and its FFmpeg go on in the background while the next heavy job already starts."""
+    tell = tmp_path / "pids"
+    app = subprocess.Popen([sys.executable, "-c", APP, str(lock), str(tell)])
+    deadline = time.monotonic() + 20
+    while not (tell.exists() and len(tell.read_text().split()) == 2) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    family = [psutil.Process(int(pid)) for pid in tell.read_text().split()]
+    app.kill()
+    app.wait()
+    alive = psutil.wait_procs(family, timeout=5)[1]
+    for process in alive:
+        process.kill()
+    assert not alive
+
+
+def test_a_sleeping_laptop_is_not_a_worker_that_takes_too_long(worker, monkeypatch):
+    """The clock goes on while the laptop sleeps, the worker does not."""
+    real, start = time.monotonic, time.monotonic()
+
+    def clock():
+        return real() + (3600 if real() - start > 1 else 0)
+    monkeypatch.setattr(time, "monotonic", clock)
+    monkeypatch.setattr(subprocess, "_time", clock)
+    assert jobs.run_worker(worker, {"text": "ok", "sleep": 2.5}, timeout=20)["text"] == "okok"

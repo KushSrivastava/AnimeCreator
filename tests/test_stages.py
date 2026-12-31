@@ -135,3 +135,33 @@ def test_a_check_with_problems_fails_the_stage(project, monkeypatch):
     result = stages.run(project, "x")
     assert result.status == "failed" and "SH03 is black" in result.error["message"]
     assert stages.run(project, "x").status == "failed", "a failed stage must run again, not be skipped"
+
+
+def clips_stage(monkeypatch, stop_after=None):
+    """A stage that fills a folder, as the shots will. `stop_after`: the app is killed after so many files."""
+    def run(project):
+        for number in range(4):
+            if number == stop_after:
+                raise KeyboardInterrupt
+            files.write_text(project.folder / f"clips/{number}.txt", f"{project.settings['case']} {number}")
+    monkeypatch.setattr(stages, "STAGES", {"clips": Stage("clips", 1, inputs=("pages.json",), outputs=("clips",), run=run, check=lambda p: [])})
+
+
+def test_a_rerun_that_was_killed_halfway_is_not_finished(project, monkeypatch):
+    clips_stage(monkeypatch)
+    assert stages.run(project, "clips").status == "done"
+    clips_stage(monkeypatch, stop_after=2)
+    with pytest.raises(KeyboardInterrupt):
+        stages.run(project, "clips", force=True)
+    assert stages.status(project)["clips"].status == "stopped"
+    clips_stage(monkeypatch)
+    assert stages.run(project, "clips").status == "done"
+
+
+def test_a_file_missing_from_a_result_folder_is_made_again(project, monkeypatch):
+    clips_stage(monkeypatch)
+    stages.run(project, "clips")
+    assert stages.run(project, "clips").status == "skipped"
+    (project.folder / "clips/2.txt").unlink()
+    assert stages.status(project)["clips"].status == "stale"
+    assert stages.run(project, "clips").status == "done" and (project.folder / "clips/2.txt").exists()

@@ -59,15 +59,17 @@ class Shot(Strict):
         unknown = [fx.get("type") for fx in effects if fx.get("type") not in EFFECTS or not {"at", "dur"} <= fx.keys()]
         if unknown:
             raise ValueError(f"shot {self.id}: effect {unknown[0]} is not known or has no `at` and `dur`")
-        # Fast flashing can harm people with epilepsy. An impact frame and the flash right after it count as one.
-        bright = sorted((fx["at"], fx["at"] + fx["dur"]) for fx in effects if fx["type"] in ("flash", "impact"))
-        start, end = -1.0, -1.0
-        for at, until in bright:
-            if at > end + 0.05:
-                if at - start < 1 / 3:
-                    raise ValueError(f"shot {self.id}: two flashes start within a third of a second, at {start} and {at}")
+        # Fast flashing can harm people with epilepsy. An impact and the one flash right after it count as one. All in frames.
+        bright = sorted((round(fx["at"] * 24), max(1, round(fx["dur"] * 24)), fx["type"]) for fx in effects if fx["type"] in ("flash", "impact"))
+        start, impact_end = -8, None
+        for at, long, kind in bright:
+            if kind == "impact" and long > 2:
+                raise ValueError(f"shot {self.id}: the impact at {at / 24:.2f} s lasts longer than two frames")
+            if not (kind == "flash" and impact_end is not None and 0 <= at - impact_end <= 1):
+                if at - start < 8:
+                    raise ValueError(f"shot {self.id}: two flashes start within a third of a second, at {start / 24:.2f} and {at / 24:.2f} s")
                 start = at
-            end = max(end, until)
+            impact_end = at + long if kind == "impact" else None
         return self
 
 

@@ -49,8 +49,7 @@ def render(names: list[str], tiers: list[str], draft: bool) -> None:
             if tier == "b":
                 frames = OUT / size / f"{name}-frames"
                 result = blender.render(blender.plan(shot, art, draft), frames)
-                if result.drawn or not clip.exists():
-                    blender.clip(frames, clip, 24)
+                blender.clip(frames, clip, 24)
             else:
                 result = fallback.render(shot, art, clip, draft)
             known = files.read_json(numbers) if numbers.exists() else {}

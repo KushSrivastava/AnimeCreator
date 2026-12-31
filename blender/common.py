@@ -15,6 +15,7 @@ import numpy as np
 FOV = math.radians(38)
 UNIT = 1000.0                       # pixels of art in one Blender unit
 MARGIN = 0.12                       # plates go on, mirrored, this far beyond their edge
+CUT = 0.06                          # and so do other layers where the panel cuts them off, by this part of the panel's width: a shake looks past the edge
 
 
 def ease(kind: str, t: float) -> float:
@@ -55,12 +56,14 @@ class Common:
         self.art_w, self.art_h = job["art"]
         self.params, self.seed = job["params"], job["seed"]
         self.keys = sorted(job["camera"], key=lambda key: key["t"])
-        self.channels, self.layer_objects, self.shakes = [], {}, []
+        self.channels, self.layer_objects, self.shakes, self.ends = [], {}, [], []
         rest = {"roll": 0.0, **self.params["rest"]} if "rest" in self.params else None      # where the layers fit together
         first = self._inside(*(rest[f] for f in ("x", "y", "w", "roll")) if rest else between(self.keys, 0, ("x", "y", "w", "roll")))
         self.rest_x, self.rest_y, self.rest_w = first[:3]
         self.rest_d = self.distance(self.rest_w)
-        self.ends = {(round(layer["depth"], 4), self._cut_sides(layer)) for layer in job["layers"]}
+        bent = self.params["depth_map"] if job["template"] == "depth_plate" else {"layer": None}
+        self.ends = [(min(layer["depth"], bent["near"]) if layer["id"] == bent["layer"] else layer["depth"], self._cut_sides(layer))
+                     for layer in job["layers"]]
         self._order = 0
         self.camera = self._camera()
 
@@ -90,13 +93,28 @@ class Common:
         return ((self.rest_x + (x - self.rest_x) * far) / UNIT, -(self.rest_y + (y - self.rest_y) * far) / UNIT, -depth * self.rest_d)
 
     def _inside(self, x, y, w, roll):
-        """Keep the view on the art: first make it fit, then push it back from the edges. Checked for every plate."""
-        turn = math.radians(abs(roll))
-        wide = math.cos(turn) + math.sin(turn) / self.aspect        # a turned view needs more room
-        high = math.cos(turn) / self.aspect + math.sin(turn)
+        """Keep the view on the art: first make it fit, then push it back from the edges."""
+        wide, high = self._room(roll)
         w = min(w, self.art_w / wide, self.art_h / high)
+        for depth, (left, top, right, bottom) in self.ends:         # going back, a near layer gets small faster than the rest
+            if left and right:
+                w = min(w, self.art_w * (1 + depth) / wide - depth * self.rest_w)
+            if top and bottom:
+                w = min(w, self.art_h * (1 + depth) / high - depth * self.rest_w)
         half_w, half_h = w * wide / 2, w * high / 2
         return min(max(x, half_w), self.art_w - half_w), min(max(y, half_h), self.art_h - half_h), w, roll
+
+    def _room(self, roll: float) -> tuple[float, float]:
+        """How wide and how high a view of width 1 is. A turned view needs more room."""
+        turn = math.radians(abs(roll))
+        return math.cos(turn) + math.sin(turn) / self.aspect, math.cos(turn) / self.aspect + math.sin(turn)
+
+    def rim(self, layer: dict) -> tuple:
+        """How far a picture goes on, mirrored, past its box: left, top, right, bottom, in pixels of the art."""
+        x0, y0, x1, y1 = layer["box"]
+        if layer["role"] == "plate":
+            return MARGIN * (x1 - x0), MARGIN * (y1 - y0), MARGIN * (x1 - x0), MARGIN * (y1 - y0)
+        return tuple(CUT * self.art_w * cut for cut in self._cut_sides(layer))
 
     def _cut_sides(self, layer: dict) -> tuple:
         """Where this layer ends with the art: left, top, right, bottom. The camera must not look past such an end."""
@@ -105,10 +123,10 @@ class Common:
 
     def view(self, t: float) -> tuple:
         x, y, w, roll = self._inside(*between(self.keys, t, ("x", "y", "w", "roll")))
-        place = [x, y]
+        place, (wide, tall) = [x, y], self._room(roll)
         for depth, sides in self.ends:
             half = (w + depth * self.rest_w) / 2                    # what the camera sees at this depth
-            for axis, (size, rest, span) in enumerate(((self.art_w, self.rest_x, half), (self.art_h, self.rest_y, half / self.aspect))):
+            for axis, (size, rest, span) in enumerate(((self.art_w, self.rest_x, half * wide), (self.art_h, self.rest_y, half * tall))):
                 low = rest - rest * (1 + depth) + span if sides[axis] else -math.inf
                 high = rest + (size - rest) * (1 + depth) - span if sides[axis + 2] else math.inf
                 place[axis] = min(max(place[axis], low), high) if low <= high else (low + high) / 2
@@ -224,19 +242,18 @@ class Common:
         thing.data.vertices.foreach_set("co", points.ravel())
         thing.data.update()
 
-    def grid(self, box, columns: int, rows: int, margin: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Points in pixels of the art, faces and picture positions for a picture that fills the box."""
+    def grid(self, box, columns: int, rows: int, rim: tuple = (0, 0, 0, 0)) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Points in pixels of the art, faces and picture positions for a picture that fills the box and goes on for `rim`."""
         x0, y0, x1, y1 = box
-        u, v = np.meshgrid(np.linspace(-margin, 1 + margin, columns + 1), np.linspace(-margin, 1 + margin, rows + 1))
-        xy = np.stack([x0 + u.ravel() * (x1 - x0), y0 + v.ravel() * (y1 - y0)], 1)
+        x, y = np.meshgrid(np.linspace(x0 - rim[0], x1 + rim[2], columns + 1), np.linspace(y0 - rim[1], y1 + rim[3], rows + 1))
+        xy, u, v = np.stack([x.ravel(), y.ravel()], 1), (x - x0) / (x1 - x0), (y - y0) / (y1 - y0)
         corner = (np.arange(rows)[:, None] * (columns + 1) + np.arange(columns)).ravel()
         faces = np.stack([corner, corner + 1, corner + columns + 2, corner + columns + 1], 1)
         return xy, faces, np.stack([u.ravel(), 1 - v.ravel()], 1)
 
     def picture(self, layer: dict, depths: np.ndarray | None = None, columns: int = 1, rows: int = 1):
         """Put a layer into the scene. `depths` bends it: one depth for each grid point."""
-        margin = MARGIN if layer["role"] == "plate" else 0.0
-        xy, faces, uv = self.grid(layer["box"], columns, rows, margin)
+        xy, faces, uv = self.grid(layer["box"], columns, rows, self.rim(layer))
         depth = layer["depth"] if depths is None else depths
         x, y, z = self.place(xy[:, 0], xy[:, 1], depth)
         points = np.stack([x, y, np.broadcast_to(z, x.shape)], 1)

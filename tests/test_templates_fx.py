@@ -98,6 +98,12 @@ def test_flashes_closer_than_a_third_of_a_second_are_refused():
     shot({"type": "impact", "at": 0.2, "dur": 0.1}, {"type": "flash", "at": 0.3, "dur": 0.1})   # one hit: impact, then its flash
     with pytest.raises(ValidationError, match="third of a second"):
         shot({"type": "flash", "at": 0.2, "dur": 0.05}, {"type": "flash", "at": 0.45, "dur": 0.05})
+    with pytest.raises(ValidationError, match="third of a second"):         # one right after the other is flicker, not one flash
+        shot(*[{"type": "flash", "at": i / 8, "dur": 1 / 8} for i in range(8)])
+    with pytest.raises(ValidationError, match="third of a second"):         # only the first flash belongs to the impact
+        shot({"type": "impact", "at": 0, "dur": 1 / 12}, {"type": "flash", "at": 1 / 12, "dur": 1 / 8}, {"type": "flash", "at": 5 / 24, "dur": 1 / 8})
+    with pytest.raises(ValidationError, match="two frames"):                # each of its frames can swap light and dark
+        shot({"type": "impact", "at": 0, "dur": 0.5})
 
 
 def test_an_unknown_effect_is_refused():

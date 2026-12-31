@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -55,6 +56,17 @@ def prepare(job: dict):
     return scene
 
 
+def swap(fresh: Path, target: Path) -> None:
+    """A virus scanner can hold a fresh file for a moment, so try for two seconds."""
+    for attempt in range(20):
+        try:
+            return os.replace(fresh, target)
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.1)
+
+
 def main(job_file: str, folder: str) -> None:
     job, out = json.loads(Path(job_file).read_text(encoding="utf-8")), Path(folder)
     scene = prepare(job)
@@ -74,10 +86,10 @@ def main(job_file: str, folder: str) -> None:
                 kind = "copied"
             else:
                 common.show(numbers)
-                scene.render.filepath = str(fresh)
+                scene.render.filepath = str(fresh).replace("{", "{{").replace("}", "}}")       # Blender reads {} as a formula
                 bpy.ops.render.render(write_still=True)
                 kind = "drawn"
-            os.replace(fresh, target)
+            swap(fresh, target)
             print(f"\nAC_FRAME {frame + 1} {kind}", flush=True)
         drawn[key] = target
 

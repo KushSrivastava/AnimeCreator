@@ -1,5 +1,6 @@
 """The project skeleton: the command starts, and the safety rules are in place."""
 import json
+import msvcrt
 import subprocess
 import time
 from pathlib import Path
@@ -43,3 +44,27 @@ def test_hook_skips_when_active():
                           input='{"stop_hook_active": true}', text=True, capture_output=True, timeout=30)
     assert done.returncode == 0, done.stderr
     assert time.monotonic() - start < 10
+
+
+def test_setup_starts_again_after_a_stopped_copy(tmp_path):
+    """The copy of FFmpeg stops in the middle. The next run must make a whole folder, not a folder in a folder."""
+    source, home = tmp_path / "from here", tmp_path / "my [app]"
+    for name in ("uv/uv.exe", "ffmpeg/bin/ffmpeg.exe", "ffmpeg/zz.txt"):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_bytes(Path("C:/Windows/System32/cmd.exe").read_bytes() if name.startswith("uv") else b"tool")
+    home.mkdir()
+    (home / "setup.ps1").write_bytes((ROOT / "setup.ps1").read_bytes())
+
+    def setup():
+        return subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(home / "setup.ps1"), "-ToolsFrom", str(source)],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    with open(source / "ffmpeg/zz.txt", "rb") as held:
+        msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 4)                    # this file cannot be read, so the copy breaks off
+        assert setup().returncode != 0
+        assert not (home / "tools/ffmpeg").exists(), "half a copy must not look like a whole one"
+        held.seek(0)
+        msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 4)
+    (home / "tools/ffmpeg/bin").mkdir(parents=True)                          # what an older setup left behind
+    done = setup()
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.relative_to(home / "tools/ffmpeg").as_posix() for p in (home / "tools/ffmpeg").rglob("*")) == ["bin", "bin/ffmpeg.exe", "zz.txt"]
