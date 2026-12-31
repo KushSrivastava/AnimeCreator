@@ -17,3 +17,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.blend1
+# 17 MB, see THIRD_PARTY.md
+figures/parts/*.vrm

@@ -14,19 +14,23 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 
 - Second comic, a strip that the user supplied (`projects/solo-leveling-0`, rights `personal-use`, private draft): `out/solo-leveling-0.mp4`, 28 shots (26 Blender, 2 simpler renderer), 38 lines, 1:32 minutes, 1080p, all checks pass (-14.1 LUFS, 3.3 % of the words heard differently, subtitles at most 29 ms off). For it the app learned: strips keep their size, a correction of `null` takes a panel out, `keep` leaves spoken words on a screen, lips stay closed for thoughts and narration, captions may lie outside their picture, and the camera never races. Clips of both renderers now fit into one film (they counted time differently, and pictures were lost), a shout such as "Hyaaah" is one sound, and the listening check no longer blames a gasp.
 - The faults that were left in that film (shots 2 to 4, 20 and 24) are corrected. A note can now say what goes on behind a balloon (`behind`) and what stays when a figure moves (`stays`). Loose figures carry no specks of the background, and a subtitle that lies on kept lettering gets a dark strip.
+- Option A, the leap test (approved on 2026-12-31 for this one scene): shot 24 of `solo-leveling-0` is a 3D scene with four cuts, 5.0 instead of 3.0 seconds. Jin-woo is built from the free VRoid base figure, the dragon and all movements come from Mesh2Motion (CC0), sky and rocks from the comic's panel. 22 repositories were read for it; Mesh2Motion was the one that filled the gap. The film is now 1:34 minutes and all checks pass.
+- For it the app learned: a shot's `template` may be a `.py` file of the project, for example `scenes/leap.py`. A change of that folder or of `figures/` makes the clip again, and the report names such shots, because the art check can not judge them.
 
 ## Now
 
-- **The user watches the corrected `solo-leveling-0`.** All test groups pass (517 fast, 58 Blender, 8 models, 2 end to end).
+- **The user judges the 3D leap** (`projects/solo-leveling-0/ask/leap-3d.mp4`). More 3D scenes only after a new yes. All test groups pass (520 fast, 58 Blender, 8 models, 2 end to end).
 - **M1 is complete and M2 has not begun.** Branch `m1-first-film`, not merged, not pushed.
 
 ## Next
 
-1. The user's remarks on the film.
+1. The user's remarks on the leap. If yes: the dragon of shot 21 and the fights of shots 5 to 8 are the next candidates.
 2. M2 (Tasks 24 to 27) only after a new yes: review page, strips and right-to-left, Japanese and Korean, the other readers.
 
 ## Known limits
 
+- 3D scenes are written by hand, one Python file for each. The figures are simpler than the comic's drawing: plain faces, one hair colour, a low-detail dragon. Every new character needs its own builder.
+- A project's own scenes are in `projects/`, so git does not keep them. `Base_Male.vrm` is not in git either.
 - Large balloons over detailed drawings still leave a plain, painted area. A reader's `behind` helps, but what the balloon hid is a guess.
 - The dark strip under a subtitle needs kept lettering that was found as text. A drawn title logo is not, so the last shot of `solo-leveling-0` has none.
 - Without a reader's notes figures do not move by themselves, and tall panels are only travelled from top to bottom.
@@ -56,4 +60,5 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 | 2026-12-31 | Voices and art come before the shot plan: speech sets the length, and the plan must know which figures came loose |
 | 2026-12-31 | Numbers alone are not spoken but listed; the English gate stays strict |
 | 2026-12-31 | A line fails above 20 % wrong words; lines of up to three words only when something else is heard |
+| 2026-12-31 | 3D may replace the comic's drawing only in the shots that the user names. So far: the leap |
 | 2026-12-31 | Corrections go into `edits/`. A result changed by hand is kept as `<name>.changed.json` |

@@ -16,6 +16,7 @@ from animecreator.errors import AppError
 from animecreator.schema import BlenderJob, RenderResult, Shot, ShotArt
 
 SCRIPTS = ROOT / "blender"
+FIGURES = ROOT / "figures"          # people, dragons and their movements, for scenes of their own
 RESTARTS = 2
 SILENCE = 300                       # seconds without a new frame before Blender counts as stuck. Sleep does not count.
 _PNG_END = b"\0\0\0\0IEND\xaeB`\x82"
@@ -62,8 +63,13 @@ def _pictures(value) -> list[Path]:
     return [Path(value)] if isinstance(value, str) and value.lower().endswith(".png") and Path(value).exists() else []
 
 
+def scene_files(template: str) -> list[Path]:
+    """What the picture of a shot with a scene of its own depends on: the folder of that scene, and the figures."""
+    return [Path(template).parent, FIGURES] if template.endswith(".py") else []
+
+
 def _stamp(job: BlenderJob) -> str:
-    return files.digest(job.model_dump(mode="json"), SCRIPTS, *[layer.png for layer in job.layers], *_pictures(job.params))
+    return files.digest(job.model_dump(mode="json"), SCRIPTS, *scene_files(job.template), *[layer.png for layer in job.layers], *_pictures(job.params))
 
 
 def _is_from(out: Path, stamp: str) -> bool:

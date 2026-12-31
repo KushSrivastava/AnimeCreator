@@ -278,8 +278,10 @@ def _notes(project, seen) -> list[str]:
     made = animate.made(project)
     notes = [*read.told(project), *project.read("reading").get("problems", []), *lines_.told(project), *art.told(project)]
     notes += [f"shot {id} was planned for tier {made[id]['planned']} and made in tier {made[id]['tier']}: {made[id]['why']}" for id in animate.dropped(project)]
+    notes += [f"shot {shot.number} ({shot.id}) is a scene of its own, {shot.template}. It does not show the comic's drawing, and the art check says nothing about it."
+              for shot in animate.planned(project) if shot.template.endswith(".py")]
     if "listened" in seen:
-        notes += [f"line {line['id']}: written '{line['written']}', heard '{line['heard']}'" for line in seen["listened"].failed_lines if line not in seen["listened"].bad]
+        notes += [f"line{line['id']}: written '{line['written']}', heard '{line['heard']}'" for line in seen["listened"].failed_lines if line not in seen["listened"].bad]
     notes += project.read("mix").get("left_out", []) if (project.folder / "mix.json").exists() else []
     if warning := project.read("edit").get("warning"):
         notes.append(warning)

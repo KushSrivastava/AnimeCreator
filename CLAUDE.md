@@ -21,7 +21,7 @@ Git, Python and FFmpeg are not on PATH. Git is `C:\Users\ASUS\VVVV\tools\git\cmd
 - **Never read, print or commit `.env`.** The deny rules in `.claude/settings.json` cover the file tools, not every shell command, so do not get around them in a shell.
 - **Never write inside `C:\Users\ASUS\VVVV`.** Running its programs is fine.
 - **No GPL, AGPL or unlicensed code in `src/`.** Copied files go to `src/animecreator/vendor/` and into `THIRD_PARTY.md`.
-- **Never replace the comic's art.** Outside filled lettering and extended edges the pixels stay the same.
+- **Never replace the comic's art.** Outside filled lettering and extended edges the pixels stay the same. Exception: a 3D scene for a shot that the user named (`template: scenes/<name>.py`, parts in `figures/`).
 - **No comic downloader.** `tests/fetch_pages.py` fetches one CC BY test comic and nothing else.
 - Commit small steps locally. Ask before pushing or creating a GitHub repository.
 - One heavy program at a time (8 GB of memory).

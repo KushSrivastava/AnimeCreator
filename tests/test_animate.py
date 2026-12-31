@@ -96,6 +96,33 @@ def test_a_new_start_repeats_no_finished_shot(tmp_path, renderers, monkeypatch):
     assert not stage.clip(project, "sh_1_3", True).exists(), "a shot that is not in the plan any more has no clip"
 
 
+def test_a_scene_of_its_own_is_found_and_its_changes_count(tmp_path, renderers, monkeypatch):
+    monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
+    project = film(tmp_path, 1, template="scenes/leap.py")
+    files.write_text(tmp_path / "scenes/leap.py", "one = 1")
+    files.write_text(tmp_path / "figures/people.py", "one = 1")
+    stage.run(project)
+    assert renderers.jobs[0].template == str(tmp_path / "scenes/leap.py"), "Blender runs somewhere else"
+    stamp = blender._stamp(renderers.jobs[0])
+    for changed in ("scenes/leap.py", "scenes/hero.blend", "figures/people.py"):
+        renderers.calls.clear()
+        stage.run(project)
+        assert renderers.calls == [], "nothing changed"
+        files.write_text(tmp_path / changed, f"two = '{changed}'")
+        stage.run(project)
+        assert renderers.calls == [("B", "sh_1_1")], f"{changed} is part of the picture"
+        assert blender._stamp(renderers.jobs[0]) != stamp, "frames of the old scene do not fit"
+        stamp = blender._stamp(renderers.jobs[0])
+
+
+def test_figures_do_not_matter_to_a_flat_shot(tmp_path, renderers, monkeypatch):
+    monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
+    project = film(tmp_path, 1)
+    stage.run(project)
+    files.write_text(tmp_path / "figures/people.py", "two = 2")
+    stage.run(project)
+    assert len(renderers.calls) == 1
+
 def test_only_the_named_shots(tmp_path, renderers):
     stage.run(film(tmp_path, 3), only=["sh_1_2"])
     assert renderers.calls == [("B", "sh_1_2")]

@@ -61,12 +61,13 @@ def _here(value, folder: Path):
 
 def ready(project, shot: Planned) -> tuple[Shot, ShotArt]:
     folder = project.folder / "art" / shot.panels[0]
-    return Shot(id=shot.id, seconds=shot.seconds, template=shot.template, camera=shot.camera, cadence=shot.cadence, params=_here(shot.params, folder), seed=shot.seed), layers.load(folder)
+    template = str(project.folder / shot.template) if shot.template.endswith(".py") else shot.template      # a scene of the project's own
+    return Shot(id=shot.id, seconds=shot.seconds, template=template, camera=shot.camera, cadence=shot.cadence, params=_here(shot.params, folder), seed=shot.seed), layers.load(folder)
 
 
 def _stamp(shot: Shot, art: ShotArt, tier: str, draft: bool) -> str:
     """Everything that the picture depends on. The code of the renderers counts too."""
-    code = [blender.SCRIPTS] if tier != "C" else SIMPLER
+    code = [blender.SCRIPTS, *blender.scene_files(shot.template)] if tier != "C" else SIMPLER
     return files.digest(shot.model_dump(mode="json"), art.model_dump(mode="json"), tier, draft, *code, *[layer.png for layer in art.layers], *blender._pictures(shot.params))
 
 
@@ -152,4 +153,4 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("animate", 1, inputs=("shots.yaml", "art"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, *SIMPLER))
+STAGE = Stage("animate", 1, inputs=("shots.yaml", "art", "scenes"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, blender.FIGURES, *SIMPLER))

@@ -189,6 +189,16 @@ def test_a_good_film_is_good(film):
     assert check.check(film) == [] and images.read(film.folder / "out/contact.jpg").shape[1] > 1000
 
 
+def test_a_shot_that_is_not_the_comics_drawing_is_named(film):
+    """The art check looks at the prepared drawings. It can not see that a scene of its own shows something else."""
+    assert not [note for note in check._notes(film, {}) if "scene of its own" in note]
+    files.write_json(film.folder / "edits/shots.json", {"shots": {"sh_2": {"template": "scenes/leap.py"}}})
+    try:
+        assert [note for note in check._notes(film, {}) if "scene of its own" in note] == ["shot 2 (sh_2) is a scene of its own, scenes/leap.py. It does not show the comic's drawing, and the art check says nothing about it."]
+    finally:
+        (film.folder / "edits/shots.json").unlink()
+
+
 def test_a_black_and_a_frozen_shot_are_found(film, tmp_path):
     """Both faults in one film, because making a film takes the longest. Then the good film is put back."""
     shutil.copytree(film.folder, tmp_path / "good")

@@ -81,7 +81,7 @@ class BlenderJob(Strict):
     frames: int = Field(gt=0)
     samples: int = 1                                    # effects bring their own soft edges
     cadence: int = 2
-    template: str = "parallax"                          # a file in blender/templates, or a path to a .py file
+    template: str = "parallax"                          # a file in blender/templates, or a .py file of the project
     art: tuple[int, int]                                # size of the art that boxes and camera are measured on
     layers: list[Layer]
     camera: list[CameraKey]
