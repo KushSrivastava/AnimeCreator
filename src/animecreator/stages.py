@@ -45,8 +45,13 @@ def _fingerprint(project, stage: Stage) -> str:
     return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs)
 
 
+def _outputs(project, stage: Stage) -> list:
+    film = f"{project.folder.name}{'-draft' if project.settings.get('draft') else ''}"       # a draft never takes the place of the finished film
+    return [project.folder / name.replace("<film>", film) for name in stage.outputs]
+
+
 def _results(project, stage: Stage) -> str:
-    return files.digest(*[project.folder / name for name in stage.outputs])
+    return files.digest(*_outputs(project, stage))
 
 
 def _saved(project, name: str) -> dict:
@@ -60,7 +65,7 @@ def _save(project, name: str, result: StageResult, **more) -> None:
 
 def _is_current(project, stage: Stage, saved: dict) -> bool:
     return (saved.get("status") in FINISHED and saved.get("inputs") == _fingerprint(project, stage)
-            and saved.get("outputs") == _results(project, stage) and all((project.folder / name).exists() for name in stage.outputs))
+            and saved.get("outputs") == _results(project, stage) and all(path.exists() for path in _outputs(project, stage)))
 
 
 def run(project, name: str, force: bool = False) -> StageResult:

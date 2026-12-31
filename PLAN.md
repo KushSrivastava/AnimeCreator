@@ -264,7 +264,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** passing a plain string raises `TypeError`; only the four voice prefixes load; the cache key has text, voice, speed and pitch; two characters never get the same voice while others are free; `say` from the glossary is used; the app itself never imports `phonemizer`.
 
-### - [ ] Task 20: Effects, ambience, music and mix
+### - [x] Task 20: Effects, ambience, music and mix
 
 **Files:** `sound/sfx.py`, `sound/mix.py`, `config/sfx_words.toml`; test `test_sound.py`
 
@@ -272,7 +272,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** `ドン`, `쾅`, `BOOM` map to `impact`; an unknown word is listed, not spoken; an effect starts within one frame of its action; music is at least 8 dB lower under speech; loudness is -14 ±1 LUFS with a peak below -1 dBTP.
 
-### - [ ] Task 21: Edit
+### - [x] Task 21: Edit
 
 **Files:** `edit.py`; test `test_edit.py`
 
