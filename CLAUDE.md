@@ -6,7 +6,9 @@ Read `PROGRESS.md` first (done, next, decisions). `SPEC.md` is the authority, `P
 ## Commands
 
     powershell -ExecutionPolicy Bypass -File setup.ps1 -Models    tools, packages, models
-    .\ac.cmd test                fast tests (under 60 s)
+    .\ac.cmd make <pages> --rights own --draft --yes    a film; without --yes it stops at the plan
+    .\ac.cmd run <project> [stage]    go on, or make one stage again; also: status, open
+    .\ac.cmd test                fast tests, on four cores
     .\ac.cmd test blender        one slow group: blender, models or e2e
     .\ac.cmd doctor              what is ready and what is missing
 

@@ -1,0 +1,135 @@
+"""The `ac` command: it says plainly what is wrong, stops where a person is needed, and repairs shots."""
+from types import SimpleNamespace
+
+import pytest
+
+from animecreator import cli, doctor, files, film, jobs, projects, stages
+from animecreator.errors import AppError
+from animecreator.readers import base
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("AC_PROJECTS", str(tmp_path / "projects"))
+    return tmp_path
+
+
+def pages(folder):
+    import synth
+    folder.mkdir()
+    synth.page("full_page", "en", 1)[0].save(folder / "1.png")
+    return folder
+
+
+def test_help_and_unknown_command(capsys):
+    assert cli.main([]) == 0 and "ac make" in capsys.readouterr().out
+    assert cli.main(["dance"]) == 2 and "no command 'dance'" in capsys.readouterr().err
+
+
+def test_no_film_without_rights(home, capsys):
+    assert cli.main(["make", str(pages(home / "comic"))]) == 1
+    assert "--rights" in capsys.readouterr().err and not list(home.glob("projects/*"))
+
+
+def test_a_corrupt_pdf_is_named(home, capsys):
+    (home / "bad.pdf").write_bytes(b"%PDF-1.4 this is no book")
+    assert cli.main(["make", str(home / "bad.pdf"), "--rights", "own", "--yes"]) == film.FAILED
+    said = capsys.readouterr().out
+    assert "bad.pdf, page 1" in said and "--skip-pages 1" in said
+
+
+def test_unknown_project_and_no_film_yet(home, capsys):
+    assert cli.main(["run", "nothing"]) == 1 and "no project 'nothing'" in capsys.readouterr().err
+    project = projects.create(pages(home / "comic"), "own", title="Small")
+    assert cli.main(["open", project.id]) == 1 and "no film yet" in capsys.readouterr().err
+    assert cli.main(["status", project.id]) == 0 and "ingest" in capsys.readouterr().out
+
+
+@pytest.fixture
+def toy(home, monkeypatch):
+    """The real order of stages, but each only notes that it ran."""
+    project, ran = projects.create(pages(home / "comic"), "own", title="Toy"), []
+
+    def run(project, name, force=False):
+        ran.append(name)
+        return project.answers.get(name, [stages.StageResult("done", 1.0)]).pop(0) if project.answers.get(name) else stages.StageResult("done", 1.0)
+    project.answers = {}
+    monkeypatch.setattr(stages, "run", run)
+    monkeypatch.setattr(film.timeline, "of", lambda project: SimpleNamespace(shots=[1, 2], lines=lambda: [1], seconds=65))
+    return project, ran
+
+
+def test_it_stops_at_the_plan(toy, capsys):
+    project, ran = toy
+    assert film.make(project) == film.WAITING and ran[-1] == "shots" and "animate" not in ran
+    assert "2 shots" in capsys.readouterr().out
+    files.write_json(project.folder / "edit.json", {"film": "out/toy.mp4"})
+    files.write_json(project.folder / "out/report.json", {"checks": [{"name": "voices", "shots": [], "status": "unchecked", "problems": ["the listening model is missing"]}], "notes": ["shot 2 is simpler"]})
+    assert film.make(project, yes=True) == film.OK and ran[-1] == "check"
+    said = capsys.readouterr().out
+    assert "toy.mp4" in said and "Not checked: voices (the listening model is missing)" in said and "shot 2 is simpler" in said
+
+
+def test_it_stops_when_a_stage_waits_or_fails(toy, capsys):
+    project, ran = toy
+    project.answers["cast"] = [stages.StageResult("waiting", 0, {"message": "quota_used: today's 20 free questions are used.", "next_step": ""}), stages.StageResult("failed", 0, {"message": "It broke.", "next_step": "Mend it."})]
+    assert film.make(project, yes=True) == film.WAITING and ran[-1] == "cast" and "quota_used" in capsys.readouterr().out
+    assert film.make(project, yes=True) == film.FAILED and "Mend it." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad, tries", [("black", 3), ("lettering", 1)])
+def test_a_black_shot_is_made_again_twice_at_most(toy, monkeypatch, bad, tries):
+    project, ran = toy
+    forgotten = []
+    monkeypatch.setattr(film.animate, "forget", lambda project, ids: forgotten.append(ids))
+    files.write_json(project.folder / "out/report.json", {"checks": [{"name": bad, "shots": ["sh_2"], "status": "failed", "problems": ["x"]}]})
+    project.answers["check"] = [stages.StageResult("failed", 0, {"message": "x", "next_step": ""})] * 5
+    assert film.make(project, yes=True) == film.FAILED
+    assert ran.count("animate") == tries and forgotten == [["sh_2"]] * (tries - 1)
+
+
+def test_a_project_is_used_by_one_command_only(home):
+    project = projects.create(pages(home / "comic"), "own")
+    with jobs.only_one(project.folder), pytest.raises(AppError) as error, jobs.only_one(project.folder):
+        pass
+    assert error.value.code == "busy"
+    with jobs.only_one(project.folder):
+        pass
+
+
+def test_without_internet_the_pages_are_read_by_rules_and_it_says_so(home, monkeypatch, capsys):
+    monkeypatch.setattr(base, "secret", lambda name: "key")
+    monkeypatch.setattr(base, "QUOTA", home / "quota.json")
+    monkeypatch.setattr(base, "config", lambda: {"gemini": {"url": "http://127.0.0.1:9", "model": "flash", "free_models": ["flash"], "per_day": 3}})
+    project = projects.create(pages(home / "comic"), "own", reader="gemini", share_pages=True)
+    from PIL import Image
+    (project.folder / "pages").mkdir()
+    Image.new("RGB", (400, 600), "white").save(project.folder / "pages/001.png")
+    text = {"id": "t_1", "page": "p", "panel": "n_1", "kind": "speech", "speaker": "", "source_text": "Hello.", "source_lang": "en", "bbox": [50, 50, 150, 100]}
+    files.write_json(project.folder / "read.json", {"pages": [{"id": "p", "file": "pages/001.png", "number": 1}],
+                                                    "panels": [{"id": "n_1", "page": "p", "order": 0, "bbox": [0, 0, 400, 600]}], "texts": [text]})
+    assert film.one(project, "cast", force=True) == film.OK
+    assert "could not be reached" in capsys.readouterr().out
+    reading = files.read_json(project.folder / "reading.json")
+    assert reading["reader"] == "none" and [note["id"] for note in reading["texts"]] == ["t_1"]
+
+
+def test_a_missing_key_is_told_plainly(home, monkeypatch, capsys):
+    """A hosted reader without a key stops with a clear word before anything is sent."""
+    monkeypatch.setattr(base, "secret", lambda name: "")
+    monkeypatch.setattr(film, "ORDER", (*film.ORDER[:0], film.cast.STAGE, film.animate.STAGE))
+    project = projects.create(pages(home / "comic"), "own", reader="gemini", share_pages=True)
+    files.write_json(project.folder / "read.json", {"pages": [{"id": "p", "file": "pages/001.png", "number": 1}], "panels": [], "texts": []})
+    from PIL import Image
+    (project.folder / "pages").mkdir()
+    Image.new("RGB", (40, 60), "white").save(project.folder / "pages/001.png")
+    assert film.make(project, yes=True) == film.FAILED and "GEMINI_API_KEY" in capsys.readouterr().out
+
+
+def test_doctor_says_what_is_missing_and_shows_no_key(monkeypatch, capsys):
+    monkeypatch.setattr(base, "secret", lambda name: "very-secret-key")
+    monkeypatch.setenv("AC_BLENDER", "C:/nowhere/blender.exe")
+    assert cli.main(["doctor"]) == 1
+    said = capsys.readouterr().out
+    assert "very-secret" not in said and "gemini yes" in said
+    assert doctor.run()["Blender"][0] == "missing" and doctor.run()["FFmpeg"][0] == "ok"

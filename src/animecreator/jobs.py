@@ -54,10 +54,10 @@ def turn(label: str, warn_gb: float = 2.5, stop_gb: float = 1.2, wait: float = 3
         return
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     LOCK.touch()
-    deadline = time.monotonic() + wait
+    clock = Awake()                                     # hours of sleep do not count as waiting
     with open(LOCK, "r+b") as file:
         while not _try_lock(file):
-            if time.monotonic() > deadline:
+            if clock.look() > wait:
                 file.seek(0)
                 owner = file.read(200).split(b"\n")[0].decode(errors="replace")
                 raise AppError("busy", f"Another heavy job is still running: {owner}.", "Wait for it to end and try again.", retry=True)
@@ -66,7 +66,7 @@ def turn(label: str, warn_gb: float = 2.5, stop_gb: float = 1.2, wait: float = 3
             file.seek(0)
             file.write(f"{label} (process {os.getpid()})\n".encode())
             file.flush()
-            _wait_for_memory(label, warn_gb, stop_gb, deadline)
+            _wait_for_memory(label, warn_gb, stop_gb, clock, wait)
             _mine.held = True
             yield
         finally:
@@ -75,16 +75,32 @@ def turn(label: str, warn_gb: float = 2.5, stop_gb: float = 1.2, wait: float = 3
             msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-def _wait_for_memory(label: str, warn_gb: float, stop_gb: float, deadline: float) -> None:
+@contextmanager
+def only_one(folder: Path):
+    """Two commands must not work on the same project at once."""
+    path = folder / "state" / "in-use.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    with open(path, "r+b") as file:
+        if not _try_lock(file):
+            raise AppError("busy", f"Another command is already working on {folder.name}.", "Wait for it to end, or stop it.", retry=True)
+        try:
+            yield
+        finally:
+            file.seek(_BYTE)
+            msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def _wait_for_memory(label: str, warn_gb: float, stop_gb: float, clock: "Awake", wait: float) -> None:
     free = free_gb()
     if free < warn_gb:
         print(f"Only {free:.1f} GB of memory is free, so {label} may be slow. Biggest programs: {_biggest_programs()}.",
               file=sys.stderr, flush=True)
     while (free := free_gb()) < stop_gb:
-        if time.monotonic() > deadline:
+        if clock.look() > wait:
             raise AppError("low_memory", f"{label} needs {stop_gb:.1f} GB of free memory and only {free:.1f} GB is free.",
                            f"Close a program and try again. Biggest now: {_biggest_programs()}.", retry=True)
-        time.sleep(min(2, max(0.1, deadline - time.monotonic())))
+        time.sleep(min(2, max(0.1, wait - clock.passed)))
 
 
 class Awake:

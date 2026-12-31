@@ -122,6 +122,7 @@ class Settings(Strict):
     music: bool
     end_card: float = Field(ge=0, le=15)
     skip_pages: list[int] = []
+    draft: bool = False                                 # 1280 x 720, to look at
 
 class Page(Strict):
     id: str = Id
@@ -244,6 +245,7 @@ class PanelNote(Strict):
     lights: list[Light] = []
     smoke: list[Spot] = []                              # where smoke or steam rises
     crop: Area | None = None                            # the picture itself, where the panel's box holds more than that
+    erase: list[list[Spot]] = []                        # outlines of what goes together with the lettering, such as the ribbon of a caption
     bed: Bed | None = None                              # what is heard all the time in this place
     sounds: list[Sound] = []
     impact: Spot | None = None                          # where a blow lands
@@ -258,6 +260,7 @@ class TextNote(Strict):
     speaker: str = ""
     english: str = ""                                   # needed for other languages. Empty: the lettering is right as it was read
     emotion: Emotion = "neutral"
+    box: Area | None = None                             # where the lettering is, if the box in the list does not hold all of it
 
 
 class Person(Strict):

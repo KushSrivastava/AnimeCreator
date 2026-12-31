@@ -6,7 +6,7 @@ $python = "$root\.venv\Scripts\python.exe"
 if (-not (Test-Path $python)) { exit 0 }
 $env:PATH = "$root\tools\ffmpeg\bin;$env:PATH"; $env:PYTHONUTF8 = '1'
 Push-Location $root
-$out = & $python -m pytest -x -q -m 'not blender and not models and not e2e' 2>$null
+$out = & $python -m pytest -x -q -n 4 --dist loadfile -m 'not blender and not models and not e2e' 2>$null
 $code = $LASTEXITCODE
 Pop-Location
 if ($code -eq 0 -or $code -eq 5) { exit 0 }
