@@ -1,0 +1,76 @@
+"""The shapes of the data that stages hand to each other."""
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CameraKey(Strict):
+    """Where the camera looks at time `t`: the middle of the view and its width, in pixels of the art."""
+    t: float = 0.0
+    x: float
+    y: float
+    w: float = Field(gt=0)
+    roll: float = 0.0                                   # degrees
+    ease: Literal["linear", "in", "out", "in_out", "hold"] = "in_out"    # how this key is reached
+
+
+class Layer(Strict):
+    """One picture of a shot. Depth 0 is the main plane, 1 lies twice as far away, -0.3 is nearer than the main plane."""
+    id: str
+    png: Path
+    depth: float = Field(0.0, gt=-0.8, le=20)
+    box: tuple[float, float, float, float]              # where the picture lies on the art: x0, y0, x1, y1
+    role: Literal["plate", "cast", "front"] = "plate"
+
+    @model_validator(mode="after")
+    def _box_has_a_size(self):
+        if self.box[2] <= self.box[0] or self.box[3] <= self.box[1]:
+            raise ValueError(f"layer {self.id} has an empty box {self.box}")
+        return self
+
+
+class ShotArt(Strict):
+    width: int
+    height: int
+    layers: list[Layer] = Field(min_length=1)
+
+
+class Shot(Strict):
+    """What happens in a shot. Tier B and tier C both render from this."""
+    id: str
+    seconds: float = Field(gt=0, le=60)
+    template: str = "parallax"
+    camera: list[CameraKey] = Field(min_length=1)
+    cadence: Literal[1, 2, 3] = 2                       # characters get a new drawing on every nth frame
+    params: dict[str, Any] = {}
+    seed: int = 1
+
+
+class BlenderJob(Strict):
+    shot: str
+    width: int = 1920
+    height: int = 1080
+    fps: int = 24
+    frames: int = Field(gt=0)
+    samples: int = 1                                    # effects bring their own soft edges
+    cadence: int = 2
+    template: str = "parallax"                          # a file in blender/templates, or a path to a .py file
+    art: tuple[int, int]                                # size of the art that boxes and camera are measured on
+    layers: list[Layer]
+    camera: list[CameraKey]
+    params: dict[str, Any] = {}
+    seed: int = 1
+
+
+class RenderResult(Strict):
+    frames: int
+    drawn: int                                          # frames that were calculated; the others were equal and copied
+    seconds: float
+    seconds_per_frame: float
+    peak_mb: float
+    restarts: int = 0
