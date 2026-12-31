@@ -6,6 +6,10 @@
 |---|---|---|---|
 | `src/animecreator/vendor/anime_director/` | The `anime-director` skill, folder `scripts`: `render.py`, `ad_common.py`, `soundtrack.py`, `tts.py`, `qc.py`, `validate_plan.py` | MIT, see `LICENSE` and `NOTICE.md` in that folder | none |
 
+## Recipes
+
+No code was copied, but these were followed: how pictures are prepared for the text models, from the model card of [Kellenok/PP-OCRv6_manga](https://huggingface.co/Kellenok/PP-OCRv6_manga) (Apache-2.0) and from [ogkalu2/comic-translate](https://github.com/ogkalu2/comic-translate) (Apache-2.0, commit bafc1af).
+
 ## Models
 
 Listed with licences, sources and checksums in `models/manifest.json`. They are downloaded by the user and are not part of this repository.

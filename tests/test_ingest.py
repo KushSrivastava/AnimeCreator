@@ -140,6 +140,12 @@ def test_the_same_source_is_the_same_project_and_others_never_share_a_folder(tmp
     assert again.settings["title"] == "My film", "what was set before stays"
     assert projects.load(first.id).settings == again.settings
 
+
+def test_a_project_is_named_after_its_title(tmp_path, pictures):
+    (tmp_path / "en").mkdir()
+    (tmp_path / "en" / "1.png").write_bytes(as_png(pictures[0]))
+    assert projects.create(tmp_path / "en", "own", title="The Dragon's Tooth").id == "the-dragon-s-tooth"
+
 @pytest.mark.e2e
 def test_sixty_pages_need_no_more_memory_than_a_few(tmp_path):
     """Pages are handled one at a time. The import runs in its own process, so that its highest memory use can be read."""

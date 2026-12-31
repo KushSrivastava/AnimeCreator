@@ -199,7 +199,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** all eight synthetic layouts have the right panels (overlap at least 0.9) and order; `tall_beside_two` is right in both directions; a spread is read as one page; a full picture becomes one panel marked `borderless`; at least 95% of panels in order on the test comic.
 
-### - [ ] Task 13: Bubbles and English text
+### - [x] Task 13: Bubbles and English text
 
 **Files:** `read/detect.py`, `read/ocr.py`, `read/stage.py`, `vendor/comic_translate/` (files named in `AUDIT.md`), `config/sfx_words.toml`; test `test_read.py`
 

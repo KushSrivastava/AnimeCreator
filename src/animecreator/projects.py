@@ -38,12 +38,14 @@ def _checked(values: dict) -> dict:
                        f"({first['input']!r}).", "Correct it in project.json or in the command.") from error
 
 
-def _folder_for(source: Path) -> Path:
+def _folder_for(source: Path, title: str | None) -> Path:
     """The folder that already belongs to this source, or a free one with a readable name."""
-    name = re.sub(r"[^a-z0-9]+", "-", source.stem.lower()).strip("-")[:40] or "comic"
+    for saved in home().glob("*/project.json"):
+        if files.read_json(saved).get("source") == str(source):
+            return saved.parent
+    name = re.sub(r"[^a-z0-9]+", "-", (title or source.stem).lower()).strip("-")[:40] or "comic"
     for folder in (home() / name, home() / f"{name}-{files.digest(str(source))[:6]}"):
-        saved = folder / "project.json"
-        if not folder.exists() or saved.exists() and files.read_json(saved).get("source") == str(source):
+        if not folder.exists():
             return folder
     raise AppError("project_taken", f"The folder {folder} belongs to something else.", "Rename or move that folder.")
 
@@ -53,7 +55,7 @@ def create(source: Path, rights: str | None, **options) -> Project:
     source = Path(source).resolve()
     if not source.exists():
         raise AppError("source_missing", f"There is nothing at {source}.", "Give a PDF, a CBZ, a picture or a folder of pictures.")
-    folder = _folder_for(source)
+    folder = _folder_for(source, options.get("title"))
     before = files.read_json(folder / "project.json") if (folder / "project.json").exists() else {}
     rights = rights or before.get("rights")
     if rights not in RIGHTS:
