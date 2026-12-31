@@ -28,7 +28,7 @@ LASH = 0.16                                             # the upper part of an e
 
 
 def render(shot: Shot, art: ShotArt, out: Path, draft: bool = False) -> RenderResult:
-    """Make the clip `out` (an MP4 without sound). `draft` halves the size."""
+    """Make the clip `out` (an MP4 without sound). A draft is 1280 x 720."""
     out = Path(out).resolve()
     work, frames = out.with_name(f"{out.stem}.parts"), round(shot.seconds * FPS)
     work.mkdir(parents=True, exist_ok=True)
@@ -36,7 +36,7 @@ def render(shot: Shot, art: ShotArt, out: Path, draft: bool = False) -> RenderRe
             "shots": [{"id": shot.id, "dur": frames / FPS, "camera": "locked", "layers": _layers(shot, art, work, frames), "fx": _effects(shot, art)}]}
     with jobs.turn(f"tier C, shot {shot.id}"):
         start = time.monotonic()
-        answer = jobs.run_worker(__name__, {"plan": plan, "base": str(work), "scale": 0.5 if draft else 1.0}, 120 + 5 * frames)
+        answer = jobs.run_worker(__name__, {"plan": plan, "base": str(work), "scale": 2 / 3 if draft else 1.0}, 120 + 5 * frames)
         seconds = time.monotonic() - start
     files.replace(Path(answer["clip"]), out)
     return RenderResult(frames=frames, drawn=frames, seconds=round(seconds, 2), seconds_per_frame=round(seconds / frames, 3), peak_mb=answer["peak_mb"])

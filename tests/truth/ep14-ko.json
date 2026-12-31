@@ -1,0 +1,400 @@
+{
+ "comic": "Pepper&Carrot episode 14",
+ "credit": "David Revoy, www.peppercarrot.com, CC BY 4.0",
+ "lang": "ko",
+ "direction": "ltr",
+ "note": "Read by eye. Panels and texts are in reading order. On page 2 texts 4 and 5 may also be the other way round.",
+ "pages": [
+  {
+   "file": "01.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 504]
+    },
+    {
+     "bbox": [49, 537, 1152, 966]
+    },
+    {
+     "bbox": [49, 998, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "경고 마녀 사유지",
+     "bbox": [303, 320, 378, 364]
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "33",
+     "bbox": [270, 464, 292, 483]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "그래 그래 그래! 방학도 끝났겠다!",
+     "bbox": [203, 540, 350, 602]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "고대 물약과 그 재료에 대한 강의를 시작해 볼까?",
+     "bbox": [405, 870, 602, 962]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "이런... 제길! 용잇가루가 다 떨어졌네.",
+     "bbox": [175, 1000, 302, 1102]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "이게 없으면 강의를 하는 의미가 없는데...",
+     "bbox": [257, 1095, 397, 1191]
+    },
+    {
+     "panel": 2,
+     "kind": "sign",
+     "speaker": "",
+     "text": "용의 이",
+     "bbox": [832, 1360, 940, 1478],
+     "sure": false
+    }
+   ]
+  },
+  {
+   "file": "02.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 523]
+    },
+    {
+     "bbox": [49, 556, 1152, 952]
+    },
+    {
+     "bbox": [50, 985, 1151, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "카옌! 백리향! 어디 가서 용 이빨 좀 가져올래?",
+     "bbox": [115, 16, 348, 77]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cayenne",
+     "text": "이 엄동설한에?! 됐네 됐어!",
+     "bbox": [398, 117, 536, 188]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Thyme",
+     "text": "그래... 나도...",
+     "bbox": [701, 122, 754, 177]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "괜찮아요, 제가 가지고 올게요!",
+     "bbox": [91, 572, 277, 641]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "후추야, 잠시!",
+     "bbox": [288, 659, 373, 741]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "금방 와요!",
+     "bbox": [503, 642, 578, 667]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "\"엄동설한\", \"엄동설한\"!",
+     "bbox": [95, 1001, 263, 1030]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "참 계집애들같이 구신다!",
+     "bbox": [187, 1044, 324, 1098]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "야무진 플라이어랑, 갑옷만 있으면, 그깟 용 이빨쯤은 얻고도 남지!",
+     "bbox": [872, 1477, 1016, 1582]
+    }
+   ]
+  },
+  {
+   "file": "03.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [49, 15, 1152, 787]
+    },
+    {
+     "bbox": [50, 819, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "하하!",
+     "bbox": [567, 107, 618, 133]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "유후! 이거 생각보다 조금 더 복잡할 것 같아 보이는걸!",
+     "bbox": [600, 143, 775, 258]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "푸흡!",
+     "bbox": [388, 1034, 428, 1064]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 그래도 기룡은 그나마 쉬울 줄 알았는데!",
+     "bbox": [351, 1106, 547, 1162]
+    }
+   ]
+  },
+  {
+   "file": "04.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 800]
+    },
+    {
+     "bbox": [49, 833, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "당근! ...",
+     "bbox": [681, 99, 772, 132]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "돌아와 ...",
+     "bbox": [744, 174, 828, 205]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 늪룡은 성격이 원래 유순해!",
+     "bbox": [663, 247, 825, 301]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "내 생각이었긴 하지만...",
+     "bbox": [732, 385, 820, 426]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "음... 전룡한테는...",
+     "bbox": [143, 900, 290, 929]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 이 도구를 써도 될 지 모르겠네...",
+     "bbox": [218, 1013, 344, 1069]
+    }
+   ]
+  },
+  {
+   "file": "05.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [49, 16, 1152, 443]
+    },
+    {
+     "bbox": [49, 475, 1152, 808]
+    },
+    {
+     "bbox": [50, 865, 1152, 1172]
+    },
+    {
+     "bbox": [50, 1205, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "그래.",
+     "bbox": [198, 66, 259, 99]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "너무 어렵네...",
+     "bbox": [336, 118, 412, 173]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 그만하자",
+     "bbox": [528, 153, 634, 181]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "아니! 후추는 절대 포기 안 해!",
+     "bbox": [265, 499, 481, 559]
+    },
+    {
+     "panel": 2,
+     "kind": "narration",
+     "speaker": "",
+     "text": "다음 날...",
+     "bbox": [121, 856, 200, 886]
+    },
+    {
+     "panel": 2,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "꼬-끼-오오오오!!!",
+     "bbox": [521, 838, 714, 900]
+    },
+    {
+     "panel": 3,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "!!",
+     "bbox": [141, 1244, 177, 1318]
+    }
+   ]
+  },
+  {
+   "file": "06.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 1135]
+    },
+    {
+     "bbox": [49, 1168, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "어때요? 놀랍죠, 그쵸?",
+     "bbox": [329, 35, 440, 93]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "이 정도면 최소한 용 이빨 백 개는 모았을 거에요!",
+     "bbox": [417, 123, 549, 204]
+    },
+    {
+     "panel": 0,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "POOP!",
+     "bbox": [708, 322, 748, 380],
+     "sure": false
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "용 전문 - 치과 무료!",
+     "bbox": [172, 732, 274, 940]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "... 근데 후추야, 용 이빨은...",
+     "bbox": [381, 1212, 511, 1273]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "... 약초 이름이야!",
+     "bbox": [512, 1296, 581, 1349]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "- 끝 -",
+     "bbox": [568, 1550, 630, 1590]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "2016/01 - 그림 및 이야기: David Revoy   한글 번역: Jihoon Kim",
+     "bbox": [367, 1590, 830, 1611]
+    }
+   ]
+  }
+ ]
+}

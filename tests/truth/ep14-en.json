@@ -1,0 +1,398 @@
+{
+ "comic": "Pepper&Carrot episode 14",
+ "credit": "David Revoy, www.peppercarrot.com, CC BY 4.0",
+ "lang": "en",
+ "direction": "ltr",
+ "note": "Read by eye. Panels and texts are in reading order. On page 2 texts 4 and 5 may also be the other way round.",
+ "pages": [
+  {
+   "file": "01.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 103, 2381, 1112]
+    },
+    {
+     "bbox": [103, 1180, 2381, 2067]
+    },
+    {
+     "bbox": [103, 2134, 2381, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "WARNING WITCH PROPERTY",
+     "bbox": [640, 725, 775, 830]
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "33",
+     "bbox": [565, 1035, 605, 1070]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "Well well well! Holidays are over!",
+     "bbox": [366, 1195, 764, 1325]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "Let's start with a course on ancient potions and their primary ingredients.",
+     "bbox": [716, 1860, 1350, 2055]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "Hmm… Shoot! No more powdered Dragon's Tooth.",
+     "bbox": [188, 2150, 610, 2345]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "No point starting the course without it…",
+     "bbox": [482, 2370, 855, 2550]
+    },
+    {
+     "panel": 2,
+     "kind": "sign",
+     "speaker": "",
+     "text": "Dragon's Tooth",
+     "bbox": [1720, 2880, 1950, 3130]
+    }
+   ]
+  },
+  {
+   "file": "02.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 103, 2381, 1151]
+    },
+    {
+     "bbox": [103, 1219, 2381, 2039]
+    },
+    {
+     "bbox": [103, 2108, 2380, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "Cayenne! Thyme! Can one of you go find me some Dragon's Tooth?",
+     "bbox": [158, 128, 1001, 242]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cayenne",
+     "text": "In this cold?! No thanks!",
+     "bbox": [836, 330, 1112, 440]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Thyme",
+     "text": "Yeah… Ditto…",
+     "bbox": [1424, 322, 1584, 428]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "No problem, I'll take care of it!",
+     "bbox": [184, 1256, 584, 1388]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "Pepper, wait!",
+     "bbox": [588, 1422, 840, 1582]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Back in a jiffy!",
+     "bbox": [992, 1392, 1240, 1444]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "\"The cold\", \"the cold\"!",
+     "bbox": [158, 2142, 598, 2194]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "What a bunch of sissies!",
+     "bbox": [386, 2234, 672, 2340]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "A good set of pliers, a little body armor, and we'll have those Dragon's Teeth!",
+     "bbox": [1784, 3130, 2202, 3354]
+    }
+   ]
+  },
+  {
+   "file": "03.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 102, 2381, 1696]
+    },
+    {
+     "bbox": [103, 1764, 2381, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Ha ha!",
+     "bbox": [1154, 224, 1300, 278]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Whoo! I think it'll be a teeny tiny bit more complicated than I thought!",
+     "bbox": [1232, 298, 1626, 594]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Pfff!",
+     "bbox": [786, 2154, 902, 2212]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "… and I thought it'd be easier with an Air Dragon!",
+     "bbox": [712, 2310, 1144, 2474]
+    }
+   ]
+  },
+  {
+   "file": "04.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 103, 2381, 1724]
+    },
+    {
+     "bbox": [103, 1792, 2381, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Carrot! …",
+     "bbox": [1330, 206, 1666, 278]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Come back …",
+     "bbox": [1476, 368, 1770, 422]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "… Swamp dragons are famous for their docile nature!",
+     "bbox": [1340, 520, 1738, 682]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "at least I thought so…",
+     "bbox": [1490, 862, 1722, 952]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Hmm… For the Lightning Dragon…",
+     "bbox": [246, 1872, 654, 2002]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "… I'm not so sure that this is the right tool…",
+     "bbox": [382, 2106, 770, 2282]
+    }
+   ]
+  },
+  {
+   "file": "05.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 102, 2381, 986]
+    },
+    {
+     "bbox": [103, 1053, 2381, 1742]
+    },
+    {
+     "bbox": [103, 1858, 2381, 2494]
+    },
+    {
+     "bbox": [103, 2561, 2381, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Ok.",
+     "bbox": [420, 206, 522, 268]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "It's too hard…",
+     "bbox": [696, 314, 854, 418]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "… I give up.",
+     "bbox": [1068, 396, 1328, 448]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "No! Pepper never gives up!",
+     "bbox": [520, 1100, 1020, 1226]
+    },
+    {
+     "panel": 2,
+     "kind": "narration",
+     "speaker": "",
+     "text": "The next day…",
+     "bbox": [174, 1842, 484, 1900]
+    },
+    {
+     "panel": 2,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "COCK-a-doodle-doooooo!!!",
+     "bbox": [976, 1816, 1650, 1938]
+    },
+    {
+     "panel": 3,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "!!",
+     "bbox": [290, 2640, 370, 2800]
+    }
+   ]
+  },
+  {
+   "file": "06.jpg",
+   "width": 2481,
+   "height": 3503,
+   "panels": [
+    {
+     "bbox": [103, 103, 2381, 2417]
+    },
+    {
+     "bbox": [103, 2485, 2381, 3401]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "Well? Impressed, aren't you?",
+     "bbox": [446, 142, 922, 254]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "I have at least a hundred Dragon's Teeth!",
+     "bbox": [794, 326, 1126, 492]
+    },
+    {
+     "panel": 0,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "POP!",
+     "bbox": [1466, 745, 1535, 855]
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "Dragon - Dentist Free!",
+     "bbox": [298, 1590, 588, 2000]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "… but Pepper, Dragon's Tooth…",
+     "bbox": [772, 2590, 1134, 2696]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "… It's a plant!",
+     "bbox": [1076, 2758, 1246, 2866]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "- FIN -",
+     "bbox": [1160, 3270, 1316, 3356]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "01/2016 - Art & Scenario: David Revoy   Translation: Alex Gryson",
+     "bbox": [690, 3356, 1790, 3400]
+    }
+   ]
+  }
+ ]
+}

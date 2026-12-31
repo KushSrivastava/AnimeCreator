@@ -34,10 +34,15 @@ def about(clip) -> dict:
     return json.loads(said.stdout)["streams"][0]
 
 
+def look(path) -> np.ndarray:
+    """One frame, 960 wide. All places and limits below are measured at this size."""
+    return cv2.resize(load(path), (960, 540), interpolation=cv2.INTER_AREA).astype(int)
+
+
 def frames(clip, folder) -> list[np.ndarray]:
     folder.mkdir()
     subprocess.run([str(BIN / "ffmpeg.exe"), "-v", "error", "-i", str(clip), str(folder / "%05d.png")], check=True)
-    return [load(path).astype(int) for path in sorted(folder.glob("*.png"))]
+    return [look(path) for path in sorted(folder.glob("*.png"))]
 
 
 def test_the_licence_travels_with_the_copied_code():
@@ -46,7 +51,7 @@ def test_the_licence_travels_with_the_copied_code():
     assert "vendor/anime_director" in (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("draft, size", [(True, (960, 540)), (False, (1920, 1080))])
+@pytest.mark.parametrize("draft, size", [(True, (1280, 720)), (False, (1920, 1080))])
 def test_clip_has_exact_frames_size_and_rate(tmp_path, draft, size):
     folder = tmp_path / "my [манга] 日本 test"
     result = fallback.render(shot(seconds=7 / 24), art(folder), folder / "SH01.mp4", draft)
@@ -102,7 +107,7 @@ def test_both_tiers_show_the_same_shot(tmp_path):
     c = frames(tmp_path / "c.mp4", tmp_path / "c")
     assert len(c) == result.frames == 12
     for number in (0, 5, 11):
-        b = load(tmp_path / "b" / f"{number + 1:05}.png").astype(int)
+        b = look(tmp_path / "b" / f"{number + 1:05}.png")
         assert centre(b, RED) == pytest.approx(centre(c[number], RED), abs=1.0), number
         assert np.abs(b - c[number]).mean() < 5, number
 
@@ -119,7 +124,7 @@ def test_a_near_layer_never_shows_where_the_art_ends(tmp_path, tier):
         seen = frames(tmp_path / "a.mp4", tmp_path / "a")[1]
     else:
         blender.render(blender.plan(work, art(tmp_path, near, depth=0), draft=True), tmp_path / "b")
-        seen = load(tmp_path / "b/00002.png").astype(int)
+        seen = look(tmp_path / "b/00002.png")
     red = (np.abs(seen - RED).max(axis=2) < 40).mean(axis=0) > 0.9
     assert red.any() and red[-4:-1].all(), "the strip must reach the edge of the picture"
 
@@ -138,7 +143,7 @@ def test_a_closed_eye_is_its_upper_lash_line(tmp_path, tier):
         seen = frames(tmp_path / "a.mp4", tmp_path / "a")[0]
     else:
         blender.render(blender.plan(work, art(tmp_path, who, depth=0), draft=True), tmp_path / "b")
-        seen = load(tmp_path / "b/00001.png").astype(int)
+        seen = look(tmp_path / "b/00001.png")
     middle = seen[240:330, 470:490]
     dark, white = (middle.max(axis=2) < 130).sum(axis=0).mean(), (middle.min(axis=2) > 235).sum(axis=0).mean()
     assert 5 <= dark <= 12 and white <= 1.5, (dark, white)

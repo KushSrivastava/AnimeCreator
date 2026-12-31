@@ -1,6 +1,6 @@
 """The M0 proof: three shots, each rendered by Blender (tier B) and by the anime-director renderer (tier C).
 
-    .venv\\Scripts\\python.exe scripts\\m0.py draft  [shot ...]     half size, to look at
+    .venv\\Scripts\\python.exe scripts\\m0.py draft  [shot ...]     1280 x 720, to look at
     .venv\\Scripts\\python.exe scripts\\m0.py render [shot ...]     1080p clips, with time and memory
     .venv\\Scripts\\python.exe scripts\\m0.py compare               both tiers side by side, and contact sheets
 

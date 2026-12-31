@@ -1,0 +1,398 @@
+{
+ "comic": "Pepper&Carrot episode 14",
+ "credit": "David Revoy, www.peppercarrot.com, CC BY 4.0",
+ "lang": "ja",
+ "direction": "ltr",
+ "note": "Read by eye. Panels and texts are in reading order. On page 2 texts 4 and 5 may also be the other way round.",
+ "pages": [
+  {
+   "file": "01.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 504]
+    },
+    {
+     "bbox": [49, 537, 1152, 966]
+    },
+    {
+     "bbox": [49, 998, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "注意 魔女の棲家",
+     "bbox": [310, 315, 365, 367]
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "33",
+     "bbox": [272, 463, 297, 482]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "さてさて! 休みは終わりですよ!",
+     "bbox": [167, 545, 378, 603]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "古代の魔法薬とその主要な材料についてお勉強をはじめましょう",
+     "bbox": [377, 865, 624, 950]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "おや…まあ! 竜の歯の粉末が空じゃないの",
+     "bbox": [115, 1010, 272, 1091]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "あれがないとお勉強にならないわ...",
+     "bbox": [258, 1111, 391, 1192]
+    },
+    {
+     "panel": 2,
+     "kind": "sign",
+     "speaker": "",
+     "text": "竜の歯",
+     "bbox": [832, 1360, 940, 1478]
+    }
+   ]
+  },
+  {
+   "file": "02.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 523]
+    },
+    {
+     "bbox": [49, 556, 1152, 952]
+    },
+    {
+     "bbox": [50, 985, 1151, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "カイエン! タイム! あなたたちで竜の歯を取ってきてくれない?",
+     "bbox": [125, 25, 438, 79]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Cayenne",
+     "text": "この寒さだぞ?! 断る!",
+     "bbox": [389, 119, 554, 184]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Thyme",
+     "text": "ああ... お断りじゃ...",
+     "bbox": [657, 115, 801, 178]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "大丈夫 私が何とかする!",
+     "bbox": [97, 573, 272, 631]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "ペッパー待って!",
+     "bbox": [281, 655, 410, 734]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "すぐに戻るから!",
+     "bbox": [472, 635, 613, 662]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "「寒さ」が何よ!",
+     "bbox": [105, 1001, 264, 1026]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "軟弱者なんだから!",
+     "bbox": [195, 1047, 316, 1098]
+    },
+    {
+     "panel": 2,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "このペンチに防具もあれば竜の歯だって集められるはず!",
+     "bbox": [883, 1480, 1046, 1586]
+    }
+   ]
+  },
+  {
+   "file": "03.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [49, 15, 1152, 787]
+    },
+    {
+     "bbox": [50, 819, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "わあっ!",
+     "bbox": [555, 75, 631, 100]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "ふぅ! 予想してたよりちょっとだけ難しいのかも!",
+     "bbox": [618, 121, 779, 232]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "きゃあ!",
+     "bbox": [364, 1010, 453, 1035]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 空竜相手ならもっと簡単だって思ったのに!",
+     "bbox": [360, 1082, 538, 1161]
+    }
+   ]
+  },
+  {
+   "file": "04.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 800]
+    },
+    {
+     "bbox": [49, 833, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "キャロット! ...",
+     "bbox": [620, 66, 834, 98]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "戻ってきて ...",
+     "bbox": [718, 144, 856, 168]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... 沼竜は大人しくて従順なので有名なんだから!",
+     "bbox": [634, 217, 856, 297]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "そのはずだったけど...",
+     "bbox": [725, 383, 831, 425]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "ええと... 雷竜ね...",
+     "bbox": [172, 876, 261, 927]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "... この道具で太刀打ちできるか自信がない...",
+     "bbox": [186, 983, 370, 1073]
+    }
+   ]
+  },
+  {
+   "file": "05.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [49, 16, 1152, 443]
+    },
+    {
+     "bbox": [49, 475, 1152, 808]
+    },
+    {
+     "bbox": [50, 865, 1152, 1172]
+    },
+    {
+     "bbox": [50, 1205, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "ふぅ",
+     "bbox": [197, 66, 258, 96]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "大変すぎる...",
+     "bbox": [309, 133, 440, 157]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "...無理なのかな...",
+     "bbox": [495, 156, 666, 180]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "ダメっ! ペッパーはあきらめたりなんかしないんだから!",
+     "bbox": [247, 497, 499, 589]
+    },
+    {
+     "panel": 2,
+     "kind": "narration",
+     "speaker": "",
+     "text": "翌朝...",
+     "bbox": [128, 859, 192, 882]
+    },
+    {
+     "panel": 2,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "コケコッコーッ!!!",
+     "bbox": [514, 866, 732, 902]
+    },
+    {
+     "panel": 3,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "!!",
+     "bbox": [138, 1252, 175, 1320]
+    }
+   ]
+  },
+  {
+   "file": "06.jpg",
+   "width": 1200,
+   "height": 1660,
+   "panels": [
+    {
+     "bbox": [50, 16, 1152, 1135]
+    },
+    {
+     "bbox": [49, 1168, 1152, 1611]
+    }
+   ],
+   "texts": [
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "どう? スゴイでしょ?",
+     "bbox": [258, 35, 404, 87]
+    },
+    {
+     "panel": 0,
+     "kind": "speech",
+     "speaker": "Pepper",
+     "text": "竜の歯がもう何百本も集まったの!",
+     "bbox": [397, 123, 530, 204]
+    },
+    {
+     "panel": 0,
+     "kind": "sfx",
+     "speaker": "",
+     "text": "pop!",
+     "bbox": [708, 328, 746, 378]
+    },
+    {
+     "panel": 0,
+     "kind": "sign",
+     "speaker": "",
+     "text": "竜の歯医者 無料!",
+     "bbox": [146, 728, 274, 936]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "... でもねペッパー 探してた『竜の歯』は...",
+     "bbox": [342, 1212, 582, 1270]
+    },
+    {
+     "panel": 1,
+     "kind": "speech",
+     "speaker": "Cumin",
+     "text": "... 植物なのよ!",
+     "bbox": [523, 1299, 598, 1351]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "- おしまい -",
+     "bbox": [535, 1550, 662, 1590]
+    },
+    {
+     "panel": 1,
+     "kind": "sign",
+     "speaker": "",
+     "text": "01/2016 - Art & Scenario : David Revoy   Translation: guruguru",
+     "bbox": [336, 1590, 864, 1611]
+    }
+   ]
+  }
+ ]
+}

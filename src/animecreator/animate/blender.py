@@ -46,7 +46,7 @@ def is_whole(path: Path, width: int, height: int) -> bool:
 
 def plan(shot: Shot, art: ShotArt, draft: bool = False) -> BlenderJob:
     """The job for one shot: 1080p at 24 frames a second, or half of that size as a draft."""
-    width, height, fps = (960, 540, 24) if draft else (1920, 1080, 24)
+    width, height, fps = (1280, 720, 24) if draft else (1920, 1080, 24)
     return BlenderJob(shot=shot.id, width=width, height=height, fps=fps, frames=round(shot.seconds * fps), cadence=shot.cadence,
                       template=shot.template, art=(art.width, art.height), layers=art.layers, camera=shot.camera, params=shot.params, seed=shot.seed)
 
