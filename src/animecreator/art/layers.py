@@ -92,7 +92,7 @@ def build(job: dict, paint, find) -> None:
     images.write(folder / "changed.png", cv2.copyMakeBorder(cleaned.mask, place.pad[1], place.pad[3], left, place.pad[2], cv2.BORDER_CONSTANT, value=0))      # where lettering was
     entries = [Layer(id="plate", png="plate.png", depth=back, box=(0, 0, size[1], size[0]), role="plate")]
     for name, alpha in softs:
-        entries.append(_save(folder, name, picture.astype(np.float32), alpha, back, "cast"))
+        entries.append(_save(folder, name, plate.astype(np.float32), alpha, back, "cast"))      # without the figures that came loose
     for number, (name, depth, alpha) in enumerate(cuts):
         others = np.max([a for i, (_, _, a) in enumerate(cuts) if i != number] or [np.zeros(size, np.float32)], axis=0)
         entries.append(_save(folder, name, *_loose(picture, plate, alpha, others), depth, "cast"))

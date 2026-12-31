@@ -245,6 +245,18 @@ def test_the_nearer_figure_covers_the_farther_one(tmp_path):
     assert [layer.depth for layer in art.layers] == sorted((layer.depth for layer in art.layers), reverse=True) and len({layer.id for layer in art.layers}) == 3
 
 
+def test_a_soft_patch_does_not_show_a_loose_figure_a_second_time(tmp_path):
+    """The dentist stands in front of a dragon. When the dentist jumps, no second one may stay on the dragon."""
+    picture = scene(1000, 562)
+    person(picture)
+    dragon = Figure(who="dragon", box=(400, 50, 950, 950), motion="talk", depth="far", layer="soft")
+    art = build(tmp_path, picture, [dragon, note(motion="jump", depth="near", outline=[[(530, 130), (670, 130), (670, 760), (530, 760)]])], lambda part, box: 1 / 0)
+    patch = next(layer for layer in art.layers if layer.id == "dragon")
+    x0, y0 = (int(v) for v in patch.box[:2])
+    middle = images.read(patch.png, cv2.IMREAD_UNCHANGED)[150 - y0:350 - y0, 580 - x0:620 - x0, :3].reshape(-1, 3)
+    assert (np.abs(middle.astype(int) - (40, 60, 200)).max(axis=1) < 25).mean() < 0.05
+
+
 def test_score_knows_a_good_cut_from_a_vague_one():
     mask = person(scene(1000, 562)).astype(np.float32) / 255
     good, vague = cv2.GaussianBlur(mask, (0, 0), 1), cv2.GaussianBlur(mask, (0, 0), 30)

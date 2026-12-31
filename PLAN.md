@@ -226,7 +226,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** `ドン`, `쾅`, `你好`, `नमस्ते`, `Hello ドン`, an empty text and `...` alone are refused; `Café, 3 o'clock!` passes; each voiced text is in exactly one line; drawn sound words are in none; a glossary name is the same on every page; `A...` is not read as a letter name; voices outside the four prefixes fail when settings load.
 
-### - [ ] Task 16: Shot plan and tiers
+### - [x] Task 16: Shot plan and tiers
 
 **Files:** `story/shots.py`, `story/tiers.py`; test `test_shots.py`
 
