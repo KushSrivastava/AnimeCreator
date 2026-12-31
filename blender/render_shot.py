@@ -45,6 +45,10 @@ def prepare(job: dict):
     render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGB"
     render.image_settings.color_depth, render.image_settings.compression = "8", 0
     scene.eevee.taa_render_samples = job["samples"]
+    # Nothing here is lit. Left on, these take most of the time and 800 MB for the same picture.
+    scene.eevee.use_shadows = scene.eevee.use_fast_gi = scene.eevee.use_raytracing = False
+    scene.eevee.shadow_pool_size = scene.eevee.gi_irradiance_pool_size = "16"
+    scene.eevee.gi_cubemap_resolution = "128"
     scene.display_settings.display_device = "sRGB"
     scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
     scene.view_settings.exposure, scene.view_settings.gamma = 0, 1

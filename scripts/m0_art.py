@@ -47,6 +47,17 @@ def lettering(image: np.ndarray, seeds: list) -> np.ndarray:
     return cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
 
 
+def level(painted: np.ndarray, part: np.ndarray, unknown: np.ndarray) -> np.ndarray:
+    """The model paints a little darker along the edge of a hole, which draws a faint outline of it. Take that small step away."""
+    inside, outside = (cv2.distanceTransform((area > 0).astype(np.uint8), cv2.DIST_L2, 5) for area in (unknown, unknown == 0))
+
+    def mean(picture, ring):
+        weight = ring.astype(np.float32)
+        return cv2.GaussianBlur(picture * weight[..., None], (0, 0), 4) / np.maximum(cv2.GaussianBlur(weight, (0, 0), 4), 1e-3)[..., None]
+    step = mean(part.astype(np.float32), (outside > 0) & (outside < 6)) - mean(painted.astype(np.float32), (inside > 0) & (inside < 6))
+    return (painted + step.clip(-8, 8) * np.exp(-inside / 10)[..., None]).clip(0, 255)
+
+
 def fill(model, image: np.ndarray, mask: np.ndarray, limit: int = 900) -> np.ndarray:
     """Paint over the masked parts, one after another, from what surrounds them. All other pixels stay as they are."""
     done = image.copy()
@@ -66,7 +77,7 @@ def fill(model, image: np.ndarray, mask: np.ndarray, limit: int = 900) -> np.nda
         if answer.max() > 2:
             answer = answer / 255
         painted = cv2.cvtColor((answer.transpose(1, 2, 0).clip(0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
-        painted = cv2.resize(painted, (part.shape[1], part.shape[0]), interpolation=cv2.INTER_CUBIC)
+        painted = level(cv2.resize(painted, (part.shape[1], part.shape[0]), interpolation=cv2.INTER_CUBIC), part, unknown)
         soft = cv2.GaussianBlur(cv2.dilate(hole, np.ones((5, 5), np.uint8)), (0, 0), 2)[..., None] / 255.0
         done[y0:y1, x0:x1] = np.where(hole[..., None] > 0, painted, part * (1 - soft) + painted * soft).astype(np.uint8)
         todo[labels == i] = 0
@@ -174,11 +185,18 @@ def cut(model, folder: Path, shot: dict) -> None:
         for outline in layer.get("trace", []):
             alpha = np.maximum(alpha, cv2.GaussianBlur(trace(image, outline), (0, 0), 1.1) / 255.0)
         alpha = np.maximum(alpha, cv2.GaussianBlur(shape(size, layer.get("add", [])), (0, 0), 1.5) / 255.0)
-        front = cv2.erode(shape(size, layer.get("minus", [])), disc, borderValue=255)       # a rim stays under the layer in front
+        rim = 2 * layer.get("rim", 8) + 1                   # so much stays under the layer in front
+        front = cv2.erode(shape(size, layer.get("minus", [])), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rim, rim)), borderValue=255)
         masks[layer["id"]] = alpha * (1 - cv2.GaussianBlur(front, (0, 0), 1.5) / 255.0)
         hole |= (masks[layer["id"]] > 0.02).astype(np.uint8) * 255 | shape(size, layer.get("matte", []))
     hole = cv2.dilate(hole | shape(size, shot.get("hole", [])), disc)
     plate = fill(model, image, hole)
+    # Loosely outlined parts also hold plain background. There the picture itself is better than what the model made of it.
+    loose = shape(size, [part for layer in shot["layers"] for part in layer.get("matte", [])])
+    solid = cv2.dilate((np.max(list(masks.values()), axis=0) > 0.02).astype(np.uint8) * 255, disc)
+    other = cv2.dilate(cv2.GaussianBlur(cv2.absdiff(image, plate).max(axis=2).astype(np.float32), (0, 0), 2), disc)
+    same = cv2.GaussianBlur(((loose > 0) & (solid == 0) & (other < 14)).astype(np.float32), (0, 0), 4)[..., None]
+    plate = (plate * (1 - same) + image * same).round().astype(np.uint8)
     write(folder / "plate.png", plate)
     entries = [{"id": "plate", "png": "plate.png", "depth": shot.get("plate_depth", 0.0), "box": [0, 0, size[1], size[0]], "role": "plate"}]
     for layer in shot["layers"]:
@@ -186,7 +204,7 @@ def cut(model, folder: Path, shot: dict) -> None:
         # What differs from the filled background close to a cut-out is its own outline, so it goes along with it.
         area = np.maximum(cv2.GaussianBlur(shape(size, layer.get("matte", [])), (0, 0), 5), cv2.GaussianBlur(cv2.dilate((alpha > 0.4) * np.uint8(255), disc), (0, 0), 1.5)) / 255.0
         other = cv2.absdiff(image, plate).max(axis=2).astype(np.float32)
-        taken = np.max([m for key, m in masks.items() if key != layer["id"]] + [np.zeros(size)], axis=0)
+        taken = np.max([m for key, m in masks.items() if key != layer["id"]] + [shape(size, layer.get("minus", [])) / 255.0], axis=0)
         alpha = np.maximum(alpha, smooth(3, 45, cv2.GaussianBlur(other, (0, 0), 0.7)) * area * (1 - taken))
         a = alpha[..., None]
         colour = np.where(a > 0.03, (image - (1 - a) * plate) / np.maximum(a, 0.03), image).clip(0, 255).astype(np.float32)
@@ -204,8 +222,8 @@ def cut(model, folder: Path, shot: dict) -> None:
         write(folder / shot["fire"]["file"], (cv2.GaussianBlur(hot * rows, (0, 0), 14) * 255).astype(np.uint8))
     if "ground" in shot:                                    # how far away each row of the ground lies, seen from above it
         g = shot["ground"]
-        depth = np.minimum(shot["plate_depth"], (size[0] - g["horizon"]) / np.maximum(1.0, np.arange(size[0]) - g["horizon"]) - 1)
-        near = np.repeat(((shot["plate_depth"] - depth) / shot["plate_depth"])[:, None], 64, 1)
+        depth = np.minimum(shot["plate_depth"], (1 + g["near"]) * (size[0] - g["horizon"]) / np.maximum(1.0, np.arange(size[0]) - g["horizon"]) - 1)
+        near = np.repeat(((shot["plate_depth"] - depth) / (shot["plate_depth"] - g["near"]))[:, None], 64, 1)
         write(folder / g["file"], (near * 65535).round().astype(np.uint16))
     files.write_json(folder / "layers.json", {"width": size[1], "height": size[0], "layers": entries})
     print(folder.name, len(entries), f"layers in {time.time() - start:.1f} s", flush=True)

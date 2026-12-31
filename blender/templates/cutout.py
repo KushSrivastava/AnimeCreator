@@ -63,7 +63,7 @@ class Figure:
         def lines(low, high, count, parts):
             found = list(np.linspace(low, high, count))
             for at, size in parts:
-                found += list(np.linspace(at - size, at + size, 17))
+                found += list(np.linspace(at - size, at + size, 25))
             found = np.unique(np.round([v for v in found if low <= v <= high], 2))
             return found[np.append(True, np.diff(found) > (high - low) / 2000)]
 
@@ -119,7 +119,7 @@ class Figure:
                 beside = 1 - soft(0.4, 1.2, np.abs(rest[:, 0] - self.mouth["x"]) / self.mouth["w"])
                 p[:, 1] += 0.35 * self.mouth["h"] * mouth * below * beside
         for eye in self.eyes:
-            p[:, 1] += face.squeeze(rest, eye, eyes, 0.2)
+            p[:, 1] += face.squeeze(rest, eye, eyes, 0.2, face.SLIT, face.LASH)
         if "head" in self.points and "neck" in self.points:
             p = self._head(rest, p, roll, turn, nod)
         above = np.clip((self.y1 - rest[:, 1]) / self.height, 0, None)

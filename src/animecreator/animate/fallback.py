@@ -23,7 +23,8 @@ FPS, SIZE = 24, (1920, 1080)
 ASPECT = SIZE[0] / SIZE[1]
 MARGIN = 0.12                                           # plates go on, mirrored, this far beyond their edge
 OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
-LINE = 0.1                                              # what is left of the height of a closed mouth or eye
+LINE, SLIT = 0.1, 0.02                                  # what is left of the height of a closed mouth, and of the white of a closed eye
+LASH = 0.16                                             # the upper part of an eye that keeps its thickness: the line of the lid
 
 
 def render(shot: Shot, art: ShotArt, out: Path, draft: bool = False) -> RenderResult:
@@ -99,7 +100,8 @@ def _noise(seed: int, t: float) -> float:
 class View:
     def __init__(self, shot: Shot, art: ShotArt):
         self.size, self.keys = (art.width, art.height), sorted((key.model_dump() for key in shot.camera), key=lambda key: key["t"])
-        self.plates = {layer.depth for layer in art.layers if layer.role == "plate"}
+        self.ends = {(layer.depth, (layer.box[0] < 2, layer.box[1] < 2, layer.box[2] > art.width - 2, layer.box[3] > art.height - 2))
+                     for layer in art.layers}                # sides where a layer ends with the art: left, top, right, bottom
         rest = shot.params.get("rest")
         self.rest = self._inside(*((rest["x"], rest["y"], rest["w"], rest.get("roll", 0.0)) if rest else self._key(0.0)))
 
@@ -116,11 +118,11 @@ class View:
     def at(self, t: float) -> tuple:
         x, y, w, roll = self._inside(*self._key(t))
         place = [x, y]
-        for depth in self.plates:
+        for depth, sides in self.ends:
             half = (w + depth * self.rest[2]) / 2
             for axis, span in enumerate((half, half / ASPECT)):
-                low = self.rest[axis] * -depth + span
-                high = self.rest[axis] + (self.size[axis] - self.rest[axis]) * (1 + depth) - span
+                low = self.rest[axis] * -depth + span if sides[axis] else -math.inf
+                high = self.rest[axis] + (self.size[axis] - self.rest[axis]) * (1 + depth) - span if sides[axis + 2] else math.inf
                 place[axis] = min(max(place[axis], low), high) if low <= high else (low + high) / 2
         return *place, w, roll
 
@@ -240,20 +242,23 @@ def _face(layer: Layer, picture: np.ndarray, mouth: dict | None, eyes: list[dict
     elif mouth and OPEN[said]:
         _open_mouth(result, here(mouth), OPEN[said])
     for eye in eyes:
-        _squeeze(result, here(eye), {**OPEN, "half": 0.5}[seen], 0.2)
+        _squeeze(result, here(eye), {**OPEN, "half": 0.5}[seen], 0.2, SLIT, LASH)
     return result
 
 
-def _squeeze(picture: np.ndarray, part: dict, opening: float, keep: float) -> None:
+def _squeeze(picture: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0) -> None:
     """Close a mouth or an eye by pressing the paper together around it. `keep` is the height that stays: -0.5 top, 0.5 bottom."""
     if opening >= 1:
         return
-    k, inner, outer, pivot = LINE + (1 - LINE) * opening, part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep
+    k, lid = left + (1 - left) * opening, part["h"] * lash
+    inner, outer, pivot = part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep
+    low = pivot + (inner - pivot) * k
+    top = low - k * (2 * inner - lid)
     x0, x1 = max(0, int(part["x"] - 0.95 * part["w"])), min(picture.shape[1], math.ceil(part["x"] + 0.95 * part["w"]) + 1)
     y0, y1 = max(0, int(part["y"] - outer)), min(picture.shape[0], math.ceil(part["y"] + outer) + 1)
     side = 1 - _soft(part["w"] * 0.55, part["w"] * 0.95, np.abs(np.arange(x0, x1) - part["x"]))
     fine = np.linspace(-outer, outer, 400)
-    moved = np.interp(fine, [-outer, -inner, inner, outer], [-outer, pivot + (-inner - pivot) * k, pivot + (inner - pivot) * k, outer]) - fine
+    moved = np.interp(fine, [-outer, -inner, lid - inner, inner, outer], [-outer, top - lid, top, low, outer]) - fine
     rows = np.arange(y0, y1) - part["y"]
     # A point moves by side * moved. That never changes the order of the points, so it can be turned around: where does each pixel come from?
     source = np.stack([np.interp(rows, fine + moved * s, fine, rows[0], rows[-1]) for s in side], 1) + part["y"]
@@ -298,7 +303,8 @@ def _effects(shot: Shot, art: ShotArt) -> list[dict]:
         elif kind == "shake":
             made["amount"] = wish.get("power", 1.0)
         elif kind == "glow":
-            made["amount"] = 0.5 * wish.get("strength", 0.8)
+            # There is only a bloom over the whole frame here, so a lamp counts by the part of the frame that it lights.
+            made["amount"] = 0.5 * wish.get("strength", 0.8) * min(1.0, 2 * wish.get("r", 200) / view.at(at)[2])
         elif kind == "light_rays":
             made |= {"x": x, "amount": 1.5 * wish.get("strength", 0.28)}
         elif kind == "tint":

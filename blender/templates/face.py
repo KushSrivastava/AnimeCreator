@@ -11,7 +11,8 @@ import numpy as np
 from common import linear, soft
 
 OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
-LINE = 0.1                          # how much of the height is left of a closed mouth or eye
+LINE, SLIT = 0.1, 0.02               # how much of the height is left of a closed mouth, and of the white of a closed eye
+LASH = 0.16                         # the upper part of an eye that keeps its thickness: the line of the lid
 
 
 def mouth_open(states: list, t: float) -> float:
@@ -36,14 +37,19 @@ def eye_open(times: list, t: float) -> float:
     return 1.0
 
 
-def squeeze(points: np.ndarray, part: dict, opening: float, keep: float) -> np.ndarray:
-    """How far each point moves up or down when this part closes. `keep` is the height that stays put: -0.5 top, 0.5 bottom."""
+def squeeze(points: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0) -> np.ndarray:
+    """How far each point moves up or down when this part closes.
+
+    `keep` is the height that stays put: -0.5 top, 0.5 bottom. `left` is what remains of it, `lash` the upper part that is not pressed.
+    """
     if opening >= 1:
         return np.zeros(len(points))
-    k = LINE + (1 - LINE) * opening
-    inner, outer, pivot = part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep
+    k = left + (1 - left) * opening
+    inner, outer, pivot, lid = part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep, part["h"] * lash
+    low = pivot + (inner - pivot) * k
+    top = low - k * (2 * inner - lid)
     y = points[:, 1] - part["y"]
-    new = np.interp(y, [-outer, -inner, inner, outer], [-outer, pivot + (-inner - pivot) * k, pivot + (inner - pivot) * k, outer])
+    new = np.interp(y, [-outer, -inner, lid - inner, inner, outer], [-outer, top - lid, top, low, outer])
     side = 1 - soft(part["w"] * 0.55, part["w"] * 0.95, np.abs(points[:, 0] - part["x"]))
     return np.where(np.abs(y) < outer, new - y, 0) * side
 
@@ -86,4 +92,4 @@ class DrawnMouth:
             self.common.reshape(self.thing, move(points))
 
 
-__all__ = ["DrawnMouth", "blink_times", "eye_open", "linear", "mouth_open", "squeeze"]
+__all__ = ["LASH", "SLIT", "DrawnMouth", "blink_times", "eye_open", "linear", "mouth_open", "squeeze"]

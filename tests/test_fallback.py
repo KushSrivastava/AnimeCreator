@@ -105,3 +105,53 @@ def test_both_tiers_show_the_same_shot(tmp_path):
         b = load(tmp_path / "b" / f"{number + 1:05}.png").astype(int)
         assert centre(b, RED) == pytest.approx(centre(c[number], RED), abs=1.0), number
         assert np.abs(b - c[number]).mean() < 5, number
+
+
+@pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
+def test_a_near_layer_never_shows_where_the_art_ends(tmp_path, tier):
+    """The strip is cut off by the right edge of the panel. The camera wants to go too far to the right."""
+    strip = np.dstack([np.full((675, 100, 3), RED, np.uint8), np.full((675, 100), 255, np.uint8)])
+    near = Layer(id="strip", png=save(tmp_path / "strip.png", strip), depth=-0.3, box=(1100, 0, 1200, 675), role="front")
+    camera = [CameraKey(t=0, x=500, y=337, w=700), CameraKey(t=1 / 24, x=1100, y=337, w=700, ease="linear")]
+    work = shot(seconds=2 / 24, camera=camera, params={"rest": {"x": 500, "y": 337, "w": 1000}})
+    if tier == "c":
+        fallback.render(work, art(tmp_path, near, depth=0), tmp_path / "a.mp4", True)
+        seen = frames(tmp_path / "a.mp4", tmp_path / "a")[1]
+    else:
+        blender.render(blender.plan(work, art(tmp_path, near, depth=0), draft=True), tmp_path / "b")
+        seen = load(tmp_path / "b/00002.png").astype(int)
+    red = (np.abs(seen - RED).max(axis=2) < 40).mean(axis=0) > 0.9
+    assert red.any() and red[-4:-1].all(), "the strip must reach the edge of the picture"
+
+
+@pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
+def test_a_closed_eye_is_its_upper_lash_line(tmp_path, tier):
+    """The white of the eye goes away. The line of the upper lid keeps its thickness, as it does in drawn animation."""
+    face = np.dstack([np.full((300, 300, 3), SKIN, np.uint8), np.full((300, 300), 255, np.uint8)])
+    cv2.ellipse(face, (150, 150), (50, 40), 0, 0, 360, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(face, (150, 150), (50, 40), 0, 0, 360, (20, 20, 30, 255), 9, cv2.LINE_AA)
+    who = Layer(id="who", png=save(tmp_path / "who.png", face), depth=0, box=(450, 200, 750, 500), role="cast")
+    cast = {"who": {"breath": 0, "sway": 0, "blink": [0], "points": {"eyes": [{"x": 600, "y": 350, "w": 110, "h": 90}]}}}
+    work = shot(seconds=1 / 24, camera=[CameraKey(x=600, y=337.5, w=1200)], params={"cast": cast})
+    if tier == "c":
+        fallback.render(work, art(tmp_path, who, depth=0), tmp_path / "a.mp4", True)
+        seen = frames(tmp_path / "a.mp4", tmp_path / "a")[0]
+    else:
+        blender.render(blender.plan(work, art(tmp_path, who, depth=0), draft=True), tmp_path / "b")
+        seen = load(tmp_path / "b/00001.png").astype(int)
+    middle = seen[240:330, 470:490]
+    dark, white = (middle.max(axis=2) < 130).sum(axis=0).mean(), (middle.min(axis=2) > 235).sum(axis=0).mean()
+    assert 5 <= dark <= 12 and white <= 1.5, (dark, white)
+
+
+def test_a_small_lamp_does_not_light_the_whole_picture(tmp_path):
+    """This renderer only knows a bloom over the whole frame, so a lamp counts by the part of the frame that it lights."""
+    def film(name, r):
+        fx = [{"type": "glow", "at": 0, "dur": 1, "x": x, "y": 340, "r": r, "strength": 0.6} for x in (300, 600, 900)] if r else []
+        still = shot(seconds=1 / 24, camera=[CameraKey(x=600, y=337.5, w=1200)], params={"cast": {}, "fx": fx})
+        fallback.render(still, art(tmp_path), tmp_path / f"{name}.mp4", True)
+        return frames(tmp_path / f"{name}.mp4", tmp_path / name)[0]
+
+    none, small, large = film("none", 0), film("small", 50), film("large", 600)
+    little, much = (small - none).mean(), (large - none).mean()
+    assert much > 5 and little < 0.1 * much, (little, much)

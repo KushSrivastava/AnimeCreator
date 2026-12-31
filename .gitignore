@@ -9,6 +9,7 @@ tools/
 models/files/
 models/*.onnx
 projects/
+out/
 tests/pages/
 tests/m0/build/
 .superpowers/

@@ -60,6 +60,19 @@ def test_the_impact_frame_is_two_coloured(film):
 
 
 @pytest.mark.blender
+def test_soft_edges_do_not_turn_grey_in_an_impact_frame(tmp_path):
+    """Cut-outs of smoke and fire have half clear pixels. Two flat colours leave no room for a third."""
+    cloud = np.dstack([np.full((80, 80, 3), 240, np.uint8), np.full((80, 80), 128, np.uint8)])
+    cloud[30:50, 30:50, 3] = 255
+    who = Layer(id="cat", png=save(tmp_path / "cat.png", cloud), role="cast", box=(120, 50, 200, 130))
+    fx = [{"type": "impact", "at": 0, "dur": 1, "x": 160, "y": 90, "count": 1}]
+    blender.render(job([plate(tmp_path, landscape(), depth=0.6), who], params={"fx": fx}), tmp_path / "out")
+    seen = frame(tmp_path / "out", 1)[54:126, 124:196]
+    grey = (seen.min(axis=2) > 60) & (seen.max(axis=2) < 200)
+    assert grey.mean() < 0.06 and seen[32:40, 32:40].min() > 200, grey.mean()
+
+
+@pytest.mark.blender
 def test_a_set_keeps_the_picture_and_adds_space(tmp_path):
     """At rest the floor looks like the source; when the camera moves, the near floor moves more than the far wall."""
     art = landscape()

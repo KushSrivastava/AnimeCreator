@@ -60,6 +60,7 @@ class Common:
         first = self._inside(*(rest[f] for f in ("x", "y", "w", "roll")) if rest else between(self.keys, 0, ("x", "y", "w", "roll")))
         self.rest_x, self.rest_y, self.rest_w = first[:3]
         self.rest_d = self.distance(self.rest_w)
+        self.ends = {(round(layer["depth"], 4), self._cut_sides(layer)) for layer in job["layers"]}
         self._order = 0
         self.camera = self._camera()
 
@@ -97,18 +98,21 @@ class Common:
         half_w, half_h = w * wide / 2, w * high / 2
         return min(max(x, half_w), self.art_w - half_w), min(max(y, half_h), self.art_h - half_h), w, roll
 
+    def _cut_sides(self, layer: dict) -> tuple:
+        """Where this layer ends with the art: left, top, right, bottom. The camera must not look past such an end."""
+        x0, y0, x1, y1 = layer["box"]
+        return x0 < 2, y0 < 2, x1 > self.art_w - 2, y1 > self.art_h - 2
+
     def view(self, t: float) -> tuple:
         x, y, w, roll = self._inside(*between(self.keys, t, ("x", "y", "w", "roll")))
-        for depth in {round(layer["depth"], 4) for layer in self.job["layers"] if layer["role"] == "plate"}:
-            far = 1 + depth                                         # what the camera sees of a plate that lies further back
-            half = (w + depth * self.rest_w) / 2
-            for size, rest, at, span in ((self.art_w, self.rest_x, "x", half), (self.art_h, self.rest_y, "y", half / self.aspect)):
-                low, high = rest - rest * far + span, rest + (size - rest) * far - span
-                if at == "x":
-                    x = min(max(x, low), high) if low <= high else (low + high) / 2
-                else:
-                    y = min(max(y, low), high) if low <= high else (low + high) / 2
-        return x, y, w, roll
+        place = [x, y]
+        for depth, sides in self.ends:
+            half = (w + depth * self.rest_w) / 2                    # what the camera sees at this depth
+            for axis, (size, rest, span) in enumerate(((self.art_w, self.rest_x, half), (self.art_h, self.rest_y, half / self.aspect))):
+                low = rest - rest * (1 + depth) + span if sides[axis] else -math.inf
+                high = rest + (size - rest) * (1 + depth) - span if sides[axis + 2] else math.inf
+                place[axis] = min(max(place[axis], low), high) if low <= high else (low + high) / 2
+        return *place, w, roll
 
     def _camera(self):
         data = bpy.data.cameras.new("camera")
@@ -136,7 +140,7 @@ class Common:
     def material(self, name: str, image=None, colour="#ffffff", alpha: float = 1.0, tinted: bool = False, add: bool = False):
         """Light of its own, never lit by the scene. `tinted` takes colour and alpha of each point as well.
 
-        Nodes to change later: "alpha" (second input), and for pictures "look": 0 is the picture, 1 is two flat colours.
+        Nodes to change later: "alpha" (second input), and for pictures "look" and "edge": 0 is the picture, 1 is two flat colours.
         """
         material = bpy.data.materials.new(name)
         material.surface_render_method = "BLENDED"
@@ -170,6 +174,13 @@ class Common:
                 link(light, grey.inputs[0])
                 link(grey.outputs[0], flat.inputs[0])
                 light = mix("MIX", 0.0, light, flat.outputs[0], "look")
+                hard, edge = new("ShaderNodeMath"), new("ShaderNodeMix")            # two flat colours: a pixel is there or it is not
+                hard.operation, hard.inputs[1].default_value = "GREATER_THAN", 0.9
+                link(cover, hard.inputs[0])
+                edge.name, edge.inputs[0].default_value = "edge", 0.0
+                link(cover, edge.inputs[2])
+                link(hard.outputs[0], edge.inputs[3])
+                cover = edge.outputs[0]
         if tinted:
             tint = new("ShaderNodeAttribute")
             tint.attribute_name = "tint"

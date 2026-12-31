@@ -90,7 +90,7 @@ def impact(common, effect: dict, seed: int, name: str) -> None:
             draw(int(v[1]), v[2], v[3])
         for key, layer in common.layer_objects.items():
             nodes = layer.data.materials[0].node_tree.nodes
-            nodes["look"].inputs[0].default_value = v[0]
+            nodes["look"].inputs[0].default_value = nodes["edge"].inputs[0].default_value = v[0]
             ramp = nodes["flat"].color_ramp.elements
             ramp[0].position, ramp[1].position = 0.0, effect.get("level", 0.09)
             ramp[0].color = (*linear(dark), 1)

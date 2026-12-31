@@ -27,7 +27,8 @@ Git, Python and FFmpeg are not on PATH. Git is `C:\Users\ASUS\VVVV\tools\git\cmd
 ## Gotchas
 
 - Blender always needs `--background --factory-startup --gpu-backend vulkan --python-exit-code 1`.
-- **Grease Pencil ruins the whole frame** in background mode on this laptop (Blender 5.3.1, both graphics backends). Draw strokes as meshes.
+- **Grease Pencil does not render** in background mode on this laptop (Blender 5.3.1: Vulkan gives an empty frame, OpenGL wrong line colours). Draw strokes as meshes.
+- Shadows in EEVEE stay off: with no lights they doubled the time and took 800 MB.
 - EEVEE's default of 64 samples and compressed PNG make a frame about five times slower.
 - `scene.view_settings.view_transform` must be `Standard`, or Blender changes the comic's colours.
 - `blender/` runs inside Blender's own Python and shares no code with `src/`. They talk through `job.json`.
