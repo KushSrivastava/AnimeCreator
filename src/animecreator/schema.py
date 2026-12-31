@@ -208,6 +208,7 @@ class Figure(Strict):
     eyes: list[Eye] = []
     loose: list[Loose] = []
     motion: Motion = "still"
+    layer: Literal["auto", "cut", "soft"] = "auto"          # cut: comes loose from the background; soft: is bent a little in its place
     depth: Literal["front", "near", "middle", "far"] = "middle"
     outline: list[list[Spot]] = []                      # drawn by hand where the automatic cut-out fails
     plus: list[list[Spot]] = []                         # parts that the automatic cut-out misses
@@ -327,3 +328,44 @@ class Script(Strict):
     beats: list[Beat]
     lines: list[Line]
     silent: list[str] = []                              # balloons without letters, such as "!!"
+
+
+# ---- the plan
+
+class LineAt(Strict):
+    id: str
+    at: float                                           # seconds from the start of the shot; before 0: it began in the shot before
+
+
+class SoundAt(Strict):
+    kind: str
+    at: float
+    gain: float = 0.0
+
+
+class Planned(Strict):
+    """A shot of `shots.yaml`. Places are pixels of the panel's prepared art, times are seconds."""
+    id: str = Id
+    number: int
+    panels: list[str] = Field(min_length=1)
+    beats: list[str]
+    function: str                                       # why the film needs it
+    start: str
+    action: str
+    end: str                                            # an action without an end is not a shot
+    size: Literal["wide", "medium", "close"]
+    seconds: float = Field(gt=0, le=60)
+    lines: list[LineAt] = []
+    sounds: list[SoundAt] = []
+    mood: Mood = "calm"
+    bed: Bed = "none"
+    transition: Literal["cut", "fade"] = "cut"          # how it begins. fade: time has passed
+    template: str = "parallax"
+    camera: list[CameraKey] = Field(min_length=1)
+    cadence: Literal[1, 2, 3] = 2
+    params: dict[str, Any] = {}
+    seed: int = 1
+    art_size: tuple[int, int]
+    key: bool = False
+    risk: int = 0
+    tier: Literal["A", "B", "C"] = "B"

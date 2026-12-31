@@ -1,0 +1,258 @@
+"""Art: lettering goes, figures come loose, and everything else stays exactly as it was drawn."""
+import cv2
+import numpy as np
+import pytest
+
+from animecreator import files, images
+from animecreator.art import canvas, clean, cutout, extend, layers
+from animecreator.schema import Figure, PanelNote
+
+
+def paint(picture, mask):
+    """Instead of the painting model: the mean colour around the hole."""
+    return cv2.inpaint(picture, (mask > 0).astype(np.uint8), 5, cv2.INPAINT_TELEA)
+
+
+def scene(width=900, height=500, seed=1):
+    """A soft picture with some texture."""
+    rng = np.random.default_rng(seed)
+    small = rng.integers(60, 190, (6, 10, 3)).astype(np.uint8)
+    return cv2.resize(small, (width, height), interpolation=cv2.INTER_CUBIC)
+
+
+def balloon(picture, middle=(250, 130), size=(150, 70), outline=False, fill=(255, 255, 255)):
+    tail = np.array([[middle[0] - 20, middle[1] + size[1] - 10], [middle[0] + 20, middle[1] + size[1] - 10], [middle[0] + 60, middle[1] + size[1] + 70]])
+    for colour, width in ([((0, 0, 0), 8)] if outline else []) + [(fill, -1)]:
+        cv2.ellipse(picture, middle, size, 0, 0, 360, colour, width, cv2.LINE_AA)
+        cv2.polylines(picture, [tail], True, colour, 8) if width > 0 else cv2.fillPoly(picture, [tail], colour, cv2.LINE_AA)
+    cv2.putText(picture, "HELLO", (middle[0] - 75, middle[1] + 12), cv2.FONT_HERSHEY_DUPLEX, 1.6, (0, 0, 0), 3, cv2.LINE_AA)
+    text = [middle[0] - 80, middle[1] - 35, middle[0] + 85, middle[1] + 20]
+    return clean.Area(text, [text], [middle[0] - size[0], middle[1] - size[1], middle[0] + size[0], middle[1] + size[1]], "speech")
+
+
+# ---- lettering
+
+@pytest.mark.parametrize("look", [{}, {"outline": True}, {"fill": (190, 240, 250)}])
+def test_a_balloon_goes_with_its_tail_and_letters(look):
+    plain = scene()
+    picture = plain.copy()
+    area = balloon(picture, **look)
+    done = clean.run(picture, [area], paint)
+    assert (done.image[done.mask == 0] == picture[done.mask == 0]).all(), "outside the mask nothing changes"
+    changed = np.abs(picture.astype(int) - plain).max(axis=2) > 12
+    assert (done.mask[changed] > 0).mean() > 0.995, "balloon, outline, letters and tail are all under the mask"
+    assert done.mask.mean() / 255 < 1.6 * changed.mean() + 0.02, "and not much more than that"
+
+
+def test_a_white_balloon_in_a_white_sky_does_not_swallow_the_sky():
+    picture = np.full((500, 900, 3), 255, np.uint8)
+    cv2.putText(picture, "HELLO", (175, 142), cv2.FONT_HERSHEY_DUPLEX, 1.6, (0, 0, 0), 3, cv2.LINE_AA)
+    done = clean.run(picture, [clean.Area([170, 95, 335, 150], [[170, 95, 335, 150]], [100, 60, 400, 200], "speech")], paint)
+    assert (done.mask > 0).mean() < 0.15 and done.image.min() > 200
+
+
+def test_letters_on_the_picture_go_without_a_box():
+    plain = scene()
+    picture = plain.copy()
+    cv2.putText(picture, "BOOM", (300, 300), cv2.FONT_HERSHEY_DUPLEX, 4, (20, 20, 200), 12, cv2.LINE_AA)
+    done = clean.run(picture, [clean.Area([295, 200, 680, 310], [[295, 200, 680, 310]], None, "sfx")], paint)
+    letters = np.abs(picture.astype(int) - plain).max(axis=2) > 40
+    assert (done.mask[letters] > 0).mean() > 0.98 and (done.mask > 0).mean() < 0.12
+
+
+def test_a_long_thin_tail_goes_completely():
+    plain = scene(1500, 500)
+    picture = plain.copy()
+    area = balloon(picture, (200, 130), (150, 70))
+    path = np.array([[340, 120], [600, 150], [700, 120], [820, 160], [1000, 150], [1150, 180]])
+    cv2.polylines(picture, [path], False, (255, 255, 255), 9, cv2.LINE_AA)
+    done = clean.run(picture, [area], paint)
+    changed = np.abs(picture.astype(int) - plain).max(axis=2) > 40
+    assert (done.mask[changed] > 0).mean() > 0.99
+
+
+def test_no_ghost_of_a_balloon_stays_in_a_smooth_sky():
+    """Painting models get the tone a little wrong. In a smooth sky the eye sees that at once, as the outline of a balloon that is gone."""
+    y, x = np.mgrid[0:500, 0:900]
+    plain = np.dstack([90 + 0.12 * x, 120 + 0.1 * y, 140 + 0.05 * x + 0.05 * y]).astype(np.uint8)
+    picture = plain.copy()
+    area = balloon(picture)
+
+    def careless(part, mask):
+        grid = 5 * ((np.indices(mask.shape).sum(axis=0) // 4) % 2)[..., None]
+        return np.where(mask[..., None] > 0, paint(part, mask) * 0.88 + 9 + grid, part).astype(np.uint8)
+    done = clean.run(picture, [area], careless).image
+    assert np.abs(done.astype(int) - plain).max() <= 4
+
+
+def test_texture_is_still_painted_where_there_is_texture():
+    rng = np.random.default_rng(3)
+    plain = cv2.GaussianBlur(rng.integers(0, 255, (500, 900, 3)).astype(np.uint8), (0, 0), 2)
+    picture = plain.copy()
+    area = balloon(picture)
+    done = clean.run(picture, [area], lambda part, mask: plain).image
+    inside = cv2.erode(done * 0 + 255, None)[..., 0] > 0
+    assert np.abs(done.astype(int) - plain)[inside].mean() < 1.5, "what the model painted is kept"
+
+
+# ---- more room around a picture
+
+@pytest.mark.parametrize("size", [(900, 300), (300, 900)])
+def test_a_wider_picture_keeps_the_original_exactly(size):
+    picture = scene(*size)
+    grown = extend.by(picture, (0, 40, 0, 30) if size[0] > size[1] else (50, 0, 20, 0), paint)
+    x0, y0, x1, y1 = grown.original_box
+    seam = round(0.015 * min(size)) + 1
+    assert (x1 - x0, y1 - y0) == size
+    assert (grown.image[y0 + seam:y1 - seam, x0 + seam:x1 - seam] == picture[seam:-seam, seam:-seam]).all()
+    assert np.abs(grown.image[y0:y1, x0:x1].astype(int) - picture).max() < 60, "the seam is soft, not another picture"
+
+
+def test_to_ratio_gives_the_ratio():
+    grown = extend.to_ratio(scene(900, 300), 2.0, paint)
+    assert grown.image.shape[1] / grown.image.shape[0] == pytest.approx(2.0, abs=0.02)
+
+
+# ---- where things are
+
+def test_places_in_a_panel_become_places_on_the_canvas():
+    place, line = canvas.of({"bbox": [100, 200, 2100, 1200]}, PanelNote(id="n_1")), 4        # the drawn frame of the panel stays out
+    assert place.crop == (100 + line, 200 + line, 2100 - line, 1200 - line)
+    assert (place.width, place.height) == (2000 - 2 * line, 1000 - 2 * line) and place.point(500, 250) == [1000 - line, 250 - line] and place.pad == (0, 0, 0, 0)
+    flat = canvas.of({"bbox": [0, 0, 2000, 600]}, PanelNote(id="n_1"))
+    assert flat.pad[1] == flat.pad[3] > 0 and flat.pad[1] <= 0.12 * 600 and flat.point(0, 0) == [-line, flat.pad[1] - line]
+    cut = canvas.of({"bbox": [0, 0, 2000, 1000]}, PanelNote(id="n_1", crop=[100, 0, 1000, 1000]))
+    assert cut.crop == (200 + line, line, 2000 - line, 1000 - line) and cut.point(100, 0) == [-line, -line]
+    huge = canvas.of({"bbox": [0, 0, 6000, 3400]}, PanelNote(id="n_1"))
+    assert huge.width <= canvas.LONGEST and huge.point(1000, 1000) == pytest.approx([huge.width, huge.height], abs=6)
+
+
+# ---- figures
+
+def person(picture, x=600, y=150, colour=(40, 60, 200)):
+    mask = np.zeros(picture.shape[:2], np.uint8)
+    cv2.circle(mask, (x, y), 60, 255, -1)
+    cv2.rectangle(mask, (x - 50, y + 40), (x + 50, y + 260), 255, -1)
+    picture[mask > 0] = colour
+    cv2.drawContours(picture, cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, (10, 10, 20), 4)
+    return mask
+
+
+def note(**more):
+    return Figure(who="ann", box=(520, 100, 820, 900), **more)
+
+
+def build(tmp_path, picture, figures, find, paint=paint):
+    page = cv2.copyMakeBorder(picture, 2, 2, 2, 2, cv2.BORDER_CONSTANT)                 # with its drawn frame
+    images.write(tmp_path / "page.png", page)
+    h, w = page.shape[:2]
+    job = {"id": "n_1", "page": str(tmp_path / "page.png"), "out": str(tmp_path / "n_1"), "panel": {"bbox": [0, 0, w, h]}, "areas": [],
+           "note": PanelNote(id="n_1", figures=figures).model_dump(mode="json")}
+    layers.build(job, paint, find)
+    return layers.load(tmp_path / "n_1")
+
+
+def test_a_clear_figure_becomes_a_layer_without_a_halo(tmp_path):
+    picture = scene(1000, 562)
+    plain, mask = picture.copy(), person(picture)
+    art = build(tmp_path, picture, [note(motion="run")], lambda part, box: cv2.GaussianBlur(mask, (0, 0), 1)[box[1]:box[3], box[0]:box[2]])
+    assert [layer.role for layer in art.layers] == ["plate", "cast"]
+    plate, cut = images.read(art.layers[0].png), images.read(art.layers[1].png, cv2.IMREAD_UNCHANGED)
+    x0, y0, x1, y1 = (int(v) for v in art.layers[1].box)
+    alpha = cut[..., 3:] / 255.0
+    both = plate.astype(float)
+    both[y0:y1, x0:x1] = both[y0:y1, x0:x1] * (1 - alpha) + cut[..., :3] * alpha
+    assert np.abs(both - picture).max(axis=2).mean() < 1.5 and np.percentile(np.abs(both - picture), 99.5) <= 12, "put together again it is the drawing"
+    inside = cv2.erode(mask, images.disc(6)) > 0
+    assert np.abs(plate[inside].astype(int) - plain[inside]).mean() < 40, "behind the figure there is background, no figure"
+
+
+def test_an_unclear_figure_that_stays_in_place_is_moved_as_a_soft_patch(tmp_path):
+    picture = scene(1000, 562)
+    person(picture)
+    art = build(tmp_path, picture, [note(motion="talk", head=(600, 300))], lambda part, box: np.full(part.shape[:2], 90, np.uint8))
+    plate, patch = art.layers
+    assert (images.read(plate.png) == picture).all(), "nothing has to be painted"
+    cut = images.read(patch.png, cv2.IMREAD_UNCHANGED)
+    assert cut[..., 3].max() == 255 and cut[0, :, 3].max() < 30 and patch.depth == plate.depth
+
+
+def test_an_unclear_figure_that_should_fly_stays_in_the_picture(tmp_path):
+    picture = scene(1000, 562)
+    art = build(tmp_path, picture, [note(motion="fly")], lambda part, box: np.full(part.shape[:2], 90, np.uint8))
+    assert [layer.id for layer in art.layers] == ["plate"]
+    assert "ann" in files.read_json(tmp_path / "n_1/about.json")["left_out"][0]
+
+
+def test_an_outline_from_a_reader_is_used(tmp_path):
+    picture = scene(1000, 562)
+    mask = person(picture)
+    outline = [(540, 268), (560, 185), (600, 162), (640, 185), (660, 268), (651, 340), (651, 728), (549, 728), (549, 340)]
+    art = build(tmp_path, picture, [note(motion="run", outline=[outline])], lambda part, box: 1 / 0)
+    cut = images.read(art.layers[1].png, cv2.IMREAD_UNCHANGED)
+    x0, y0, x1, y1 = (int(v) for v in art.layers[1].box)
+    solid, mask = cut[..., 3] > 128, cv2.dilate(mask, images.disc(4))        # its drawn line belongs to it
+    assert (mask[y0:y1, x0:x1][solid] > 0).mean() > 0.97
+
+
+def test_the_nearer_figure_covers_the_farther_one(tmp_path):
+    picture = scene(1000, 562)
+    person(picture, 560, 150, (200, 80, 40))
+    person(picture, 640, 170)
+    boxes = [note(motion="run", depth="far", outline=[[(500, 180), (620, 180), (620, 820), (500, 820)]]),
+             note(motion="run", depth="near", outline=[[(580, 220), (700, 220), (700, 860), (580, 860)]])]
+    art = build(tmp_path, picture, boxes, lambda part, box: 1 / 0)
+    assert [layer.depth for layer in art.layers] == sorted((layer.depth for layer in art.layers), reverse=True) and len({layer.id for layer in art.layers}) == 3
+
+
+def test_score_knows_a_good_cut_from_a_vague_one():
+    mask = person(scene(1000, 562)).astype(np.float32) / 255
+    good, vague = cv2.GaussianBlur(mask, (0, 0), 1), cv2.GaussianBlur(mask, (0, 0), 30)
+    box = (500, 50, 700, 450)
+    assert cutout.score(good, box, [(600, 150)]) > 0.7 > 0.4 > cutout.score(vague, box, [(600, 150)])
+    assert cutout.score(good, box, [(520, 60)]) < 0.4, "the face is not in it"
+
+
+def test_a_cut_out_that_ends_with_its_box_is_no_figure():
+    """The model often takes the chair and the floor as well. Then the shape ends in a straight line where the box ends."""
+    mask = person(scene(1000, 500)).astype(np.float32) / 255
+    mask[330:450, 520:690] = 1
+    whole = cv2.GaussianBlur(mask, (0, 0), 1)
+    assert cutout.score(whole, (520, 50, 690, 450), [(600, 150)]) < 0.4
+    low = np.zeros((500, 1000), np.float32)
+    low[100:, 520:690] = 1
+    assert cutout.score(cv2.GaussianBlur(low, (0, 0), 1), (480, 60, 730, 500), [(600, 150)]) > 0.7, "where the picture itself ends that is fine"
+
+
+def test_a_body_has_no_holes_of_glass(tmp_path):
+    picture = scene(1000, 562)
+    mask = person(picture)
+    seen = cv2.GaussianBlur(mask, (0, 0), 1)
+    seen[240:330, 570:630] = 120                        # the model is not sure about the dress
+    art = build(tmp_path, picture, [note(motion="run")], lambda part, box: seen[box[1]:box[3], box[0]:box[2]], paint=lambda part, mask: part)
+    cut = images.read(art.layers[1].png, cv2.IMREAD_UNCHANGED)
+    x0, y0 = (int(v) for v in art.layers[1].box[:2])
+    assert cut[245 - y0:325 - y0, 575 - x0:625 - x0, 3].min() > 250
+
+
+# ---- with the real models
+
+@pytest.mark.models
+def test_a_real_panel_is_cleaned_and_cut(tmp_path):
+    from animecreator import ROOT, jobs
+    from animecreator.read.detect import TextArea
+    from animecreator.read.ocr import Reader
+    page = ROOT / "tests/pages/ep14/en/01.jpg"
+    panel = {"bbox": [102, 1181, 2382, 2068]}
+    area = {"text": [320, 1190, 780, 1330], "lines": [[320, 1190, 780, 1330]], "bubble": [320, 1181, 812, 1362], "kind": "speech"}
+    job = {"id": "n_1", "page": str(page), "out": str(tmp_path / "n_1"), "panel": panel, "areas": [area],
+           "note": PanelNote(id="n_1", figures=[Figure(who="cumin", box=(114, 68, 421, 1000), motion="talk", head=(298, 420))]).model_dump(mode="json")}
+    answer = jobs.run_worker("animecreator.art.stage", {"panels": [job]}, 110)
+    assert answer["peak_mb"] < 2500
+    art = layers.load(tmp_path / "n_1")
+    plate, source = images.read(art.layers[0].png), images.read(page)[1181:2068, 102:2382]
+    changed = np.abs(plate.astype(int) - source).max(axis=2) > 2
+    changed[:, :960] = False                            # the balloon and the hole behind the figure
+    assert not changed.any()
+    left = Reader().read(plate, [TextArea((218, 9, 678, 149), "bubble", 1.0)], "en")
+    assert not any(len(found.text) > 2 and found.confidence > 0.5 for found in left), left

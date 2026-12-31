@@ -1,11 +1,14 @@
-"""The layers of a shot, as the art stage leaves them: `layers.json` and one PNG for each layer."""
+"""The layers of a panel: `layers.json` and one PNG for each layer."""
 from pathlib import Path
 
+import cv2
+import numpy as np
 from pydantic import ValidationError
 
-from animecreator import files
+from animecreator import files, images
+from animecreator.art import canvas, clean, cutout, extend
 from animecreator.errors import AppError
-from animecreator.schema import ShotArt
+from animecreator.schema import Layer, PanelNote, ShotArt
 
 
 def load(folder: Path) -> ShotArt:
@@ -23,3 +26,134 @@ def load(folder: Path) -> ShotArt:
             raise AppError("art_missing", f"The picture {layer.png.name} of layer {layer.id} is missing in {folder.name}.",
                            "Run the art step for this shot again.")
     return art
+
+
+# ---- making them
+
+DEPTH = {"far": 0.22, "middle": 0.12, "near": 0.0, "front": -0.15}
+BEHIND = 0.32                                           # the background, as soon as something comes loose from it
+GOOD = 0.5                                              # a cut-out with a lower score is not used
+IN_PLACE = {"still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "laugh", "shout", "sway"}      # small movements
+
+
+def names(figures: list) -> list[tuple]:
+    """(layer name, figure) from far to near. A second figure of the same kind gets a number."""
+    found = {}
+    for figure in sorted(figures, key=lambda figure: -DEPTH[figure.depth]):
+        found[next(n for n in (figure.who, *(f"{figure.who}_{i}" for i in range(2, 99))) if n not in {*found, "plate"})] = figure
+    return list(found.items())
+
+
+def build(job: dict, paint, find) -> None:
+    """Lettering out, more room, figures loose, and the background behind them painted. Then `layers.json`, and `about.json` with what was done."""
+    note, panel, folder = PanelNote(**job["note"]), job["panel"], Path(job["out"])
+    place = canvas.of(panel, note)
+    x0, y0, x1, y1 = place.crop
+    source = images.read(Path(job["page"]))[y0:y1, x0:x1]
+    if place.scale < 1:
+        source = cv2.resize(source, (round((x1 - x0) * place.scale), round((y1 - y0) * place.scale)), interpolation=cv2.INTER_AREA)
+    source = np.ascontiguousarray(source)
+    areas = {area.get("id", str(number)): _area(area, place) for number, area in enumerate(job["areas"])}
+    cleaned = clean.run(source, list(areas.values()), paint)
+    picture = extend.by(cleaned.image, place.pad, paint).image
+    size, about = picture.shape[:2], {"cut": {}, "soft": {}, "left_out": [], "lettering": round(float((cleaned.mask > 0).mean()), 4), "pad": place.pad}
+
+    cuts, softs = [], []
+    for name, figure in names(note.figures):
+        box = place.box(figure.box)
+        points = [place.point(*p) for p in (figure.head, *((e.x, e.y) for e in figure.eyes)) if p]
+        outlines = {key: [[place.point(*p) for p in part] for part in getattr(figure, key)] for key in ("outline", "plus", "minus")}
+        alpha, how_good = None, 0.0
+        if figure.layer != "soft":
+            alpha = cutout.alpha(picture, box, find, points=points, **outlines)
+            how_good = 1.0 if figure.outline or figure.layer == "cut" else cutout.score(alpha, box, points)
+        if alpha is not None and how_good >= GOOD and (alpha > 0.5).any():
+            cuts.append((name, DEPTH[figure.depth], alpha))
+            about["cut"][name] = how_good
+        elif figure.motion in IN_PLACE or figure.layer == "soft":
+            softs.append((name, _patch(size, box, alpha)))
+            about["soft"][name] = how_good
+        else:
+            about["left_out"].append(f"{name}: the cut-out is not good enough to let it {figure.motion} ({how_good})")
+    for number, (name, depth, alpha) in enumerate(cuts):                # what is nearer covers what is farther
+        for _, _, nearer in cuts[number + 1:]:
+            alpha = alpha * (1 - cv2.erode(nearer, images.disc(3)))
+        cuts[number] = (name, depth, alpha)
+
+    plate, back = picture, BEHIND if cuts else 0.0
+    if cuts:
+        hole = cv2.dilate((np.max([alpha for _, _, alpha in cuts], axis=0) > 0.02).astype(np.uint8) * 255, images.disc(8))
+        plate = clean.fill(picture, hole, paint).image
+    folder.mkdir(parents=True, exist_ok=True)
+    images.write(folder / "plate.png", plate)
+    entries = [Layer(id="plate", png="plate.png", depth=back, box=(0, 0, size[1], size[0]), role="plate")]
+    for name, alpha in softs:
+        entries.append(_save(folder, name, picture.astype(np.float32), alpha, back, "cast"))
+    for number, (name, depth, alpha) in enumerate(cuts):
+        others = np.max([a for i, (_, _, a) in enumerate(cuts) if i != number] or [np.zeros(size, np.float32)], axis=0)
+        entries.append(_save(folder, name, *_loose(picture, plate, alpha, others), depth, "cast"))
+    whole = extend.by(source, place.pad, lambda part, gap: part).image if any(a.kind == "sfx" for a in areas.values()) else None
+    for id, area in areas.items():                      # a drawn sound comes back when it is heard
+        if area.kind == "sfx":
+            alpha = np.zeros(size, np.float32)
+            left, top = place.pad[:2]
+            mask = clean.lettering(source, area, list(areas.values()))
+            alpha[top:top + mask.shape[0], left:left + mask.shape[1]] = mask / 255.0
+            different = cv2.absdiff(whole, picture).max(axis=2).astype(np.float32)
+            alpha = images.soft(10, 70, cv2.GaussianBlur(different, (0, 0), 0.7)).astype(np.float32) * alpha
+            if (alpha > 0.5).any():
+                entries.append(_save(folder, f"sfx_{id}", cutout.bleed(_unmix(whole, picture, alpha), alpha), alpha, -0.02, "front"))
+    if "fire" in note.air:
+        _fire(plate, folder / "fire.png")
+    files.write_json(folder / "about.json", {**about, "stamp": job.get("stamp", "")})
+    files.write_json(folder / "layers.json", ShotArt(width=size[1], height=size[0], layers=entries).model_dump(mode="json"))
+
+
+def _area(area: dict, place) -> clean.Area:
+    def move(box):
+        (a, b), (c, d) = ([v - p for v, p in zip(place.from_page(*corner), place.pad)] for corner in (box[:2], box[2:]))
+        return [a, b, c, d]
+    return clean.Area(move(area["text"]), [move(line) for line in area["lines"]], move(area["bubble"]) if area["bubble"] else None, area["kind"])
+
+
+def _patch(size: tuple, box: list, seen: np.ndarray | None) -> np.ndarray:
+    """A soft piece of the picture around a figure. It moves a little over the unchanged picture, so there is no hole and no edge."""
+    x0, y0, x1, y1 = box
+    feather = max(10, round(0.09 * min(x1 - x0, y1 - y0)))
+    solid = np.zeros(size, np.uint8)
+    if seen is not None and (seen[y0:y1, x0:x1] > 0.3).mean() > 0.12:
+        solid = cv2.dilate((seen > 0.3).astype(np.uint8) * 255, images.disc(feather))
+    else:
+        cv2.rectangle(solid, (x0 + feather, y0 + feather), (x1 - feather, y1 - feather), 255, -1)
+        solid = cv2.dilate(cv2.erode(solid, images.disc(2 * feather)), images.disc(2 * feather))
+    limit = np.zeros(size, np.uint8)                    # it ends inside its box, but not where the picture itself ends
+    limit[0 if y0 < 3 else y0 + feather:size[0] if y1 > size[0] - 3 else y1 - feather, 0 if x0 < 3 else x0 + feather:size[1] if x1 > size[1] - 3 else x1 - feather] = 255
+    away = cv2.distanceTransform(255 - (solid & limit), cv2.DIST_L2, 5)
+    return (1 - images.soft(0, feather, away)).astype(np.float32)
+
+
+def _unmix(picture: np.ndarray, behind: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    a = alpha[..., None]
+    return np.where(a > 0.03, (picture - (1 - a) * behind) / np.maximum(a, 0.03), picture).clip(0, 255).astype(np.float32)
+
+
+def _loose(picture: np.ndarray, plate: np.ndarray, alpha: np.ndarray, others: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Colours without the background in them. What differs from the background close to a figure is its own outline and goes along."""
+    around = cv2.GaussianBlur(cv2.dilate((alpha > 0.4) * np.uint8(255), images.disc(8)), (0, 0), 1.5) / 255.0
+    different = cv2.GaussianBlur(cv2.absdiff(picture, plate).max(axis=2).astype(np.float32), (0, 0), 0.7)
+    alpha = np.maximum(alpha, images.soft(3, 45, different) * around * (1 - others)).astype(np.float32)
+    return cutout.bleed(_unmix(picture, plate, alpha), alpha), alpha
+
+
+def _save(folder: Path, name: str, colour: np.ndarray, alpha: np.ndarray, depth: float, role: str) -> Layer:
+    ys, xs = np.nonzero(alpha > 0.01)
+    x0, y0, x1, y1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(alpha.shape[1], xs.max() + 5), min(alpha.shape[0], ys.max() + 5)
+    images.write(folder / f"{name}.png", np.dstack([colour, alpha * 255])[y0:y1, x0:x1].round().clip(0, 255).astype(np.uint8))
+    return Layer(id=name, png=f"{name}.png", depth=depth, box=(int(x0), int(y0), int(x1), int(y1)), role=role)
+
+
+def _fire(plate: np.ndarray, out: Path) -> None:
+    """White where flames can move: hot and bright colours."""
+    b, _, r = (plate[..., i].astype(np.float32) for i in range(3))
+    hot = images.soft(120, 200, r) * images.soft(20, 90, np.maximum(r - b, (b > 200) * (r > 235) * 90.0))
+    images.write(out, (cv2.GaussianBlur(hot, (0, 0), 14) * 255).astype(np.uint8))

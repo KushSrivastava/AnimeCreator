@@ -8,6 +8,8 @@ import traceback
 from dataclasses import asdict, dataclass
 from typing import Callable
 
+import yaml
+
 from animecreator import files
 from animecreator.errors import AppError
 
@@ -39,7 +41,7 @@ FINISHED = ("done", "unchecked")
 
 
 def _fingerprint(project, stage: Stage) -> str:
-    inputs = [part for name in stage.inputs for part in (name, project.folder / name, project.folder / "edits" / name)]
+    inputs = [part for name in stage.inputs for part in (name, project.folder / name, project.folder / "edits" / name.replace(".yaml", ".json"))]
     return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs)
 
 
@@ -107,9 +109,15 @@ def _edits(project, name: str) -> dict:
     return files.read_json(path) if path.exists() else {}
 
 
+def _result(project, name: str) -> dict:
+    """What a stage wrote: `<name>.json`, or `<name>.yaml` for the shot plan, which people read."""
+    plan = project.folder / f"{name}.yaml"
+    return yaml.load(plan.read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) if plan.exists() else files.read_json(project.folder / f"{name}.json")
+
+
 def effective(project, name: str) -> dict:
     """The machine's result with the person's corrections on top."""
-    data = files.read_json(project.folder / f"{name}.json")
+    data = _result(project, name)
     for table, changes in _edits(project, name).items():
         data[table] = [{**item, **changes.get(item["id"], {})} for item in data.get(table, [])]
     return data
@@ -117,6 +125,6 @@ def effective(project, name: str) -> dict:
 
 def orphans(project, name: str) -> list[str]:
     """Corrections whose target no longer exists. They are kept and shown, never dropped."""
-    data = files.read_json(project.folder / f"{name}.json")
+    data = _result(project, name)
     return [f"{table}/{key}" for table, changes in _edits(project, name).items()
             for key in changes if key not in {item["id"] for item in data.get(table, [])}]
