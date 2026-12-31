@@ -172,7 +172,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 ## M1: From pages to a film
 
-### - [ ] Task 10: Project and ingest
+### - [x] Task 10: Project and ingest
 
 **Files:** `schema.py` (add the project types), `project.py`, `ingest.py`, `config/default.toml`; test `test_ingest.py`
 

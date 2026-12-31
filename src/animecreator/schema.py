@@ -1,6 +1,6 @@
 """The shapes of the data that stages hand to each other."""
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -96,3 +96,29 @@ class RenderResult(Strict):
     seconds_per_frame: float
     peak_mb: float
     restarts: int = 0
+
+# ---- a project
+
+RIGHTS = ("own", "licensed", "public-domain", "personal-use")
+ENGLISH_VOICE = r"^(af|am|bf|bm)_[a-z]+$"
+Id = Field(pattern=r"^[A-Za-z0-9_.-]+$")
+
+
+class Settings(Strict):
+    """`project.json`. The defaults live in config/default.toml."""
+    title: str
+    source: str
+    source_digest: str
+    rights: Literal["own", "licensed", "public-domain", "personal-use"]
+    credit: str = ""
+    direction: Literal["auto", "rtl", "ltr", "strip"]
+    source_lang: Literal["auto", "ja", "ko", "zh", "en"]
+    aspect: Literal["16:9"]
+    subtitles: Literal["burn", "soft"]
+    share_pages: bool
+    reader: Literal["handoff", "none", "gemini", "openrouter", "ollama"]
+    narrator: str = Field(pattern=ENGLISH_VOICE)
+    voices: dict[str, Annotated[str, Field(pattern=ENGLISH_VOICE)]] = {}        # speaker id -> a voice that a person chose
+    music: bool
+    end_card: float = Field(ge=0, le=15)
+    skip_pages: list[int] = []

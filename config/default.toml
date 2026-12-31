@@ -1,0 +1,11 @@
+# Settings of a new project. `project.json` in a project folder holds its own values and wins.
+
+direction = "auto"              # auto, ltr, rtl or strip
+source_lang = "auto"            # auto, en, ja, ko or zh
+aspect = "16:9"
+subtitles = "burn"              # burn: written into the picture. soft: only as a file next to the film
+share_pages = false             # true lets a hosted reader see the pages. Nothing is sent while this is false
+reader = "handoff"              # handoff (Claude Code or you answer through a file), none, gemini, openrouter or ollama
+narrator = "bm_george"
+music = true
+end_card = 5.0                  # seconds for the credit at the end; needed for comics under CC BY
