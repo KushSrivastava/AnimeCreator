@@ -8,6 +8,9 @@ Read `PROGRESS.md` first (done, next, decisions). `SPEC.md` is the authority, `P
     powershell -ExecutionPolicy Bypass -File setup.ps1 -Models    tools, packages, models
     .\ac.cmd make <pages> --rights own --draft --yes    a film; without --yes it stops at the plan
     .\ac.cmd run <project> [stage]    go on, or make one stage again; also: status, open
+    .\ac.cmd review <project>    look, correct and approve in the browser; saves to `edits/`
+    .\ac.cmd make <pages> --rights own --vertical    1080 x 1920, a project of its own
+    .\ac.cmd mcp    the same commands as tools for an assistant
     .\ac.cmd test                fast tests, on four cores
     .\ac.cmd test blender        one slow group: blender, models or e2e
     .\ac.cmd doctor              what is ready and what is missing
@@ -37,4 +40,7 @@ Git, Python and FFmpeg are not on PATH. Git is `C:\Users\ASUS\VVVV\tools\git\cmd
 - Blender 5 reads `{}` in a render path as a formula. `render_shot.py` doubles the braces.
 - Start programs with `jobs.start`, so that they end together with the app, even when it is killed.
 - Blender mixes light, `render.py` mixes finished colours. The same `alpha` gives different darkness; `fallback.py` converts it.
+- 3D scenes (`scenes/*.py`, class `Film` in `figures/stage3d.py`) call `self.view` before `self.sky`, and are composed for 16:9 only.
+- Two Blenders at once crash this laptop. A test that renders waits behind a running film.
+- Kaggle is off (`config/kaggle.toml`) and was only tested with a stand-in, see `docs/M3-REPORT.md`.
 - On Windows a virus scanner can hold a fresh file for a moment. Use `files.write_json` and `files.replace`.
