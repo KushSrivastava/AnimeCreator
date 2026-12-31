@@ -256,7 +256,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** a shot that fails twice drops from B to C, the state file says why and the report counts it; a stop in the middle and a new start repeats no finished shot; a time gap of one hour (sleep) does not break the lock; a disk with too little space stops before the render with the space needed.
 
-### - [ ] Task 19: English voices
+### - [x] Task 19: English voices
 
 **Files:** `sound/voice.py`, `sound/voice_worker.py`; test `test_voice.py`
 

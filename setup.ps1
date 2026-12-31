@@ -23,6 +23,9 @@ Push-Location -LiteralPath $root
 try {
   & "$tools\uv\uv.exe" sync --quiet
   if ($LASTEXITCODE) { throw "The Python packages could not be installed. Check the internet connection and run setup again." }
+  if (-not (Test-Path -LiteralPath "$tools\voice\Scripts\python.exe")) { & "$tools\uv\uv.exe" venv --quiet --python 3.12 "$tools\voice" }
+  & "$tools\uv\uv.exe" pip install --quiet --python "$tools\voice\Scripts\python.exe" -r "$root\config\voice-packages.txt"
+  if ($LASTEXITCODE) { throw "The voice programs could not be installed. Check the internet connection and run setup again." }
   "Python packages are ready"
 } finally { Pop-Location }
 

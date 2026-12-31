@@ -1,0 +1,3272 @@
+{
+ "cast": [
+  {
+   "id": "pepper",
+   "name": "Pepper",
+   "look": "A girl of about twelve with long straight dark brown hair, large eyes and a round face, a very large orange-brown witch hat with curled edges, a brown vest over a white shirt, a short brown skirt and red checked socks in boots.",
+   "marks": [
+    "large orange-brown witch hat with curled brim",
+    "long straight dark hair",
+    "red checked sleeves and socks"
+   ],
+   "role": "hero, a pupil witch",
+   "age": "child",
+   "gender": "female",
+   "speech_style": "quick, sure of herself, a little cheeky"
+  },
+  {
+   "id": "cumin",
+   "name": "Cumin",
+   "look": "A round old witch with short white curls, a big round nose and rosy cheeks, a dark red and violet pointed hat, a brown dress with a shawl, a white collar, a pearl necklace and small gold earrings.",
+   "marks": [
+    "white curly hair",
+    "round nose",
+    "pearl necklace and earrings"
+   ],
+   "role": "teacher",
+   "age": "old",
+   "gender": "female",
+   "speech_style": "warm and lively"
+  },
+  {
+   "id": "cayenne",
+   "name": "Cayenne",
+   "look": "A tall thin witch with a long pointed nose, hard eyes and short reddish-brown hair, a black pointed hat with a square buckle, a long dark blue coat with a high collar and a white brooch at the neck.",
+   "marks": [
+    "long sharp nose",
+    "black hat with a buckle",
+    "dark blue coat"
+   ],
+   "role": "teacher",
+   "gender": "female",
+   "speech_style": "short and stern"
+  },
+  {
+   "id": "thyme",
+   "name": "Thyme",
+   "look": "A tiny very old witch with grey-green curls, a very long nose and narrow tired eyes, a black pointed hat with a gold buckle, a dark blue robe with a tooth necklace and bare feet on the table.",
+   "marks": [
+    "very long nose",
+    "grey-green curls",
+    "bare feet"
+   ],
+   "role": "teacher",
+   "age": "old",
+   "gender": "female",
+   "speech_style": "slow, few words"
+  }
+ ],
+ "glossary": [
+  {
+   "source": "Dragon's Tooth",
+   "english": "Dragon's Tooth"
+  },
+  {
+   "source": "Thyme",
+   "english": "Thyme",
+   "say": "Time",
+   "type": "name"
+  },
+  {
+   "source": "Cayenne",
+   "english": "Cayenne",
+   "say": "Kye-enn",
+   "type": "name"
+  },
+  {
+   "source": "Pfff",
+   "english": "Pfff",
+   "say": "Pff"
+  }
+ ],
+ "texts": [
+  {
+   "id": "t_6edec8a5",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_eebf9b29",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_5b4095fb",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "surprised"
+  },
+  {
+   "id": "t_182ced51",
+   "kind": "speech",
+   "speaker": "cumin",
+   "english": "No point starting the course without it...",
+   "emotion": "sad"
+  },
+  {
+   "id": "t_2a9bc58b",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "shout"
+  },
+  {
+   "id": "t_f42c9058",
+   "kind": "speech",
+   "speaker": "cayenne",
+   "emotion": "angry"
+  },
+  {
+   "id": "t_40dedf07",
+   "kind": "speech",
+   "speaker": "thyme",
+   "emotion": "tired"
+  },
+  {
+   "id": "t_53ee27e4",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_f0879532",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "shout"
+  },
+  {
+   "id": "t_8bb41edf",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_3d4f9b74",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "teasing"
+  },
+  {
+   "id": "t_2f2e0730",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "angry"
+  },
+  {
+   "id": "t_2fcccc12",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_cf561bf2",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_c28d77b4",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "surprised"
+  },
+  {
+   "id": "t_38740f86",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "angry"
+  },
+  {
+   "id": "t_b1126c4e",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "angry"
+  },
+  {
+   "id": "t_1771a736",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "shout"
+  },
+  {
+   "id": "t_c067a348",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "afraid"
+  },
+  {
+   "id": "t_2d366ee5",
+   "kind": "speech",
+   "speaker": "pepper"
+  },
+  {
+   "id": "t_52bcb42a",
+   "kind": "speech",
+   "speaker": "pepper",
+   "english": "At least I thought so...",
+   "emotion": "sad"
+  },
+  {
+   "id": "t_2c1172f4",
+   "kind": "speech",
+   "speaker": "pepper",
+   "english": "Hmm... For the Lightning Dragon..."
+  },
+  {
+   "id": "t_72442a47",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "afraid"
+  },
+  {
+   "id": "t_3d291d8c",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "tired"
+  },
+  {
+   "id": "t_fc03d764",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "sad"
+  },
+  {
+   "id": "t_a67b2549",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "sad"
+  },
+  {
+   "id": "t_ba24f791",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "shout"
+  },
+  {
+   "id": "t_6d951383",
+   "kind": "narration"
+  },
+  {
+   "id": "t_cc0e4dd4",
+   "kind": "sfx",
+   "english": "Cock-a-doodle-doo!"
+  },
+  {
+   "id": "t_a4d6ba60",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "surprised"
+  },
+  {
+   "id": "t_06828789",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_fe309fb7",
+   "kind": "speech",
+   "speaker": "pepper",
+   "emotion": "happy"
+  },
+  {
+   "id": "t_abef72fa",
+   "kind": "sign"
+  },
+  {
+   "id": "t_080c9ff6",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "afraid"
+  },
+  {
+   "id": "t_9fe69d5f",
+   "kind": "speech",
+   "speaker": "cumin",
+   "emotion": "sad"
+  }
+ ],
+ "panels": [
+  {
+   "id": "n_3f87a584",
+   "place": "garden of the witch house",
+   "time": "winter day",
+   "function": "show the crooked house, the warning and how cold it is",
+   "action": "The view passes the warning sign and the crooked house and stops at two birds who warm themselves at a tiny fire.",
+   "figures": [
+    {
+     "who": "house",
+     "box": [
+      480.0,
+      40.0,
+      830.0,
+      940.0
+     ],
+     "depth": "far",
+     "outline": [
+      [
+       [
+        543.9,
+        369.9
+       ],
+       [
+        571.1,
+        261.1
+       ],
+       [
+        611.4,
+        163.2
+       ],
+       [
+        632.5,
+        172.1
+       ],
+       [
+        650.9,
+        176.1
+       ],
+       [
+        640.4,
+        135.5
+       ],
+       [
+        647.8,
+        112.8
+       ],
+       [
+        681.6,
+        112.8
+       ],
+       [
+        697.4,
+        140.5
+       ],
+       [
+        685.1,
+        185.0
+       ],
+       [
+        711.4,
+        211.7
+       ],
+       [
+        746.5,
+        209.7
+       ],
+       [
+        788.2,
+        214.6
+       ],
+       [
+        795.6,
+        259.1
+       ],
+       [
+        800.0,
+        402.6
+       ],
+       [
+        793.0,
+        409.5
+       ],
+       [
+        792.1,
+        555.9
+       ],
+       [
+        802.6,
+        580.6
+       ],
+       [
+        813.2,
+        637.0
+       ],
+       [
+        807.9,
+        654.8
+       ],
+       [
+        802.6,
+        654.8
+       ],
+       [
+        804.4,
+        722.1
+       ],
+       [
+        821.9,
+        731.9
+       ],
+       [
+        826.3,
+        768.5
+       ],
+       [
+        818.4,
+        805.1
+       ],
+       [
+        803.5,
+        817.0
+       ],
+       [
+        746.5,
+        815.0
+       ],
+       [
+        720.2,
+        811.1
+       ],
+       [
+        685.1,
+        799.2
+       ],
+       [
+        658.8,
+        799.2
+       ],
+       [
+        632.5,
+        828.9
+       ],
+       [
+        623.7,
+        857.6
+       ],
+       [
+        625.4,
+        892.2
+       ],
+       [
+        628.1,
+        926.8
+       ],
+       [
+        620.2,
+        916.9
+       ],
+       [
+        615.8,
+        877.3
+       ],
+       [
+        590.8,
+        870.4
+       ],
+       [
+        587.7,
+        854.6
+       ],
+       [
+        614.0,
+        815.0
+       ],
+       [
+        571.1,
+        799.2
+       ],
+       [
+        532.5,
+        815.0
+       ],
+       [
+        514.0,
+        852.6
+       ],
+       [
+        500.9,
+        860.5
+       ],
+       [
+        504.4,
+        813.1
+       ],
+       [
+        518.4,
+        783.4
+       ],
+       [
+        530.7,
+        738.9
+       ],
+       [
+        543.0,
+        735.9
+       ],
+       [
+        544.7,
+        654.8
+       ],
+       [
+        554.4,
+        595.5
+       ],
+       [
+        543.0,
+        555.9
+       ],
+       [
+        522.8,
+        541.0
+       ],
+       [
+        530.7,
+        501.5
+       ],
+       [
+        536.8,
+        461.9
+       ],
+       [
+        531.6,
+        399.6
+       ],
+       [
+        554.4,
+        393.7
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "sign",
+     "box": [
+      185.0,
+      440.0,
+      325.0,
+      1000.0
+     ],
+     "outline": [
+      [
+       [
+        212.7,
+        599.4
+       ],
+       [
+        220.2,
+        555.9
+       ],
+       [
+        228.9,
+        514.3
+       ],
+       [
+        246.5,
+        508.4
+       ],
+       [
+        263.2,
+        510.4
+       ],
+       [
+        286.0,
+        522.3
+       ],
+       [
+        303.5,
+        509.4
+       ],
+       [
+        318.4,
+        599.4
+       ],
+       [
+        310.5,
+        609.3
+       ],
+       [
+        306.6,
+        730.0
+       ],
+       [
+        278.1,
+        735.9
+       ],
+       [
+        277.2,
+        793.3
+       ],
+       [
+        278.1,
+        997.0
+       ],
+       [
+        200.4,
+        997.0
+       ],
+       [
+        199.6,
+        864.5
+       ],
+       [
+        192.1,
+        864.5
+       ],
+       [
+        191.2,
+        852.6
+       ],
+       [
+        206.1,
+        804.2
+       ],
+       [
+        261.4,
+        796.2
+       ],
+       [
+        261.4,
+        733.9
+       ],
+       [
+        227.2,
+        730.0
+       ],
+       [
+        229.8,
+        621.2
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "birds",
+     "box": [
+      820.0,
+      440.0,
+      1000.0,
+      1000.0
+     ],
+     "eyes": [
+      {
+       "x": 905.5,
+       "y": 528.5,
+       "w": 13.0,
+       "h": 47.0
+      },
+      {
+       "x": 917.0,
+       "y": 524.0,
+       "w": 12.0,
+       "h": 44.0
+      },
+      {
+       "x": 976.0,
+       "y": 529.0,
+       "w": 10.0,
+       "h": 38.0
+      },
+      {
+       "x": 986.0,
+       "y": 525.0,
+       "w": 12.0,
+       "h": 42.0
+      }
+     ],
+     "motion": "tremble",
+     "depth": "near",
+     "outline": [
+      [
+       [
+        828.9,
+        997.0
+       ],
+       [
+        835.1,
+        892.2
+       ],
+       [
+        845.6,
+        822.9
+       ],
+       [
+        861.4,
+        755.7
+       ],
+       [
+        877.2,
+        710.2
+       ],
+       [
+        869.3,
+        684.5
+       ],
+       [
+        865.8,
+        646.9
+       ],
+       [
+        872.8,
+        637.0
+       ],
+       [
+        863.2,
+        601.4
+       ],
+       [
+        871.1,
+        591.5
+       ],
+       [
+        886.0,
+        607.3
+       ],
+       [
+        886.0,
+        536.1
+       ],
+       [
+        887.7,
+        486.6
+       ],
+       [
+        904.4,
+        466.9
+       ],
+       [
+        921.9,
+        484.7
+       ],
+       [
+        936.0,
+        532.1
+       ],
+       [
+        949.1,
+        550.0
+       ],
+       [
+        951.8,
+        539.1
+       ],
+       [
+        971.1,
+        542.0
+       ],
+       [
+        971.1,
+        501.5
+       ],
+       [
+        981.1,
+        476.8
+       ],
+       [
+        999.1,
+        472.8
+       ],
+       [
+        999.1,
+        759.6
+       ],
+       [
+        981.1,
+        739.9
+       ],
+       [
+        948.2,
+        743.8
+       ],
+       [
+        918.4,
+        773.5
+       ],
+       [
+        897.4,
+        822.9
+       ],
+       [
+        883.3,
+        892.2
+       ],
+       [
+        878.9,
+        997.0
+       ]
+      ]
+     ],
+     "minus": [
+      [
+       [
+        893.9,
+        819.0
+       ],
+       [
+        900.9,
+        819.0
+       ],
+       [
+        900.0,
+        913.9
+       ],
+       [
+        893.0,
+        917.9
+       ]
+      ]
+     ]
+    }
+   ],
+   "air": [
+    "snow"
+   ],
+   "lights": [
+    {
+     "x": 622.0,
+     "y": 372.0,
+     "r": 33.0,
+     "colour": "#ffe070",
+     "strength": 0.55
+    },
+    {
+     "x": 685.0,
+     "y": 661.0,
+     "r": 57.0,
+     "colour": "#ffe070",
+     "strength": 0.5
+    },
+    {
+     "x": 590.0,
+     "y": 701.0,
+     "r": 24.0,
+     "colour": "#ffe070",
+     "strength": 0.5
+    },
+    {
+     "x": 948.0,
+     "y": 597.0,
+     "r": 42.0,
+     "colour": "#ff9030",
+     "strength": 0.75,
+     "flicker": 0.6
+    }
+   ],
+   "smoke": [
+    [
+     576.0,
+     171.0
+    ]
+   ],
+   "bed": "snow",
+   "look": [
+    [
+     285.0,
+     600.0
+    ],
+    [
+     690.0,
+     520.0
+    ],
+    [
+     935.0,
+     560.0
+    ]
+   ],
+   "camera": "right",
+   "key": true
+  },
+  {
+   "id": "n_816cc3d0",
+   "place": "classroom",
+   "time": "day",
+   "mood": "funny",
+   "function": "the teacher is full of energy, her pupil is not",
+   "action": "Cumin throws her arms wide and talks; Pepper stares past her and sighs; the cat sleeps on.",
+   "figures": [
+    {
+     "who": "cumin",
+     "box": [
+      114.0,
+      68.0,
+      421.0,
+      1000.0
+     ],
+     "head": [
+      298.0,
+      420.0
+     ],
+     "neck": [
+      287.0,
+      556.0
+     ],
+     "chest": [
+      282.0,
+      640.0
+     ],
+     "mouth": {
+      "x": 300.5,
+      "y": 481.0,
+      "w": 29.0,
+      "h": 52.0
+     },
+     "eyes": [
+      {
+       "x": 294.5,
+       "y": 417.5,
+       "w": 13.0,
+       "h": 39.0
+      },
+      {
+       "x": 317.0,
+       "y": 434.0,
+       "w": 12.0,
+       "h": 36.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        169.0,
+        680.0
+       ],
+       "tip": [
+        147.0,
+        487.0
+       ],
+       "width": 33.0
+      },
+      {
+       "root": [
+        351.0,
+        748.0
+       ],
+       "tip": [
+        400.0,
+        630.0
+       ],
+       "width": 31.0
+      }
+     ],
+     "motion": "talk",
+     "depth": "far",
+     "plus": [
+      [
+       [
+        323.2,
+        723.8
+       ],
+       [
+        345.2,
+        735.1
+       ],
+       [
+        360.5,
+        714.8
+       ],
+       [
+        365.8,
+        678.7
+       ],
+       [
+        378.9,
+        640.4
+       ],
+       [
+        383.3,
+        649.4
+       ],
+       [
+        381.6,
+        685.5
+       ],
+       [
+        395.6,
+        640.4
+       ],
+       [
+        400.9,
+        624.6
+       ],
+       [
+        405.3,
+        633.6
+       ],
+       [
+        402.6,
+        685.5
+       ],
+       [
+        396.5,
+        723.8
+       ],
+       [
+        382.5,
+        764.4
+       ],
+       [
+        367.1,
+        780.2
+       ],
+       [
+        351.8,
+        791.4
+       ],
+       [
+        323.2,
+        802.7
+       ]
+      ],
+      [
+       [
+        189.5,
+        870.3
+       ],
+       [
+        211.4,
+        757.6
+       ],
+       [
+        246.5,
+        723.8
+       ],
+       [
+        307.9,
+        735.1
+       ],
+       [
+        323.2,
+        791.4
+       ],
+       [
+        323.2,
+        997.7
+       ],
+       [
+        220.2,
+        997.7
+       ]
+      ]
+     ],
+     "minus": [
+      [
+       [
+        0.9,
+        723.8
+       ],
+       [
+        27.2,
+        690.0
+       ],
+       [
+        57.9,
+        746.3
+       ],
+       [
+        90.8,
+        844.4
+       ],
+       [
+        132.5,
+        797.1
+       ],
+       [
+        185.1,
+        864.7
+       ],
+       [
+        225.4,
+        997.7
+       ],
+       [
+        0.9,
+        997.7
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "desk",
+     "box": [
+      0.0,
+      640.0,
+      226.0,
+      1000.0
+     ],
+     "outline": [
+      [
+       [
+        0.9,
+        759.9
+       ],
+       [
+        13.2,
+        746.3
+       ],
+       [
+        26.3,
+        695.6
+       ],
+       [
+        41.2,
+        640.4
+       ],
+       [
+        52.6,
+        644.9
+       ],
+       [
+        51.8,
+        669.7
+       ],
+       [
+        39.5,
+        723.8
+       ],
+       [
+        32.5,
+        741.8
+       ],
+       [
+        57.9,
+        746.3
+       ],
+       [
+        90.8,
+        844.4
+       ],
+       [
+        101.8,
+        807.2
+       ],
+       [
+        132.5,
+        797.1
+       ],
+       [
+        164.0,
+        830.9
+       ],
+       [
+        185.1,
+        864.7
+       ],
+       [
+        225.4,
+        997.7
+       ],
+       [
+        0.9,
+        997.7
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "pepper",
+     "box": [
+      480.0,
+      0.0,
+      1000.0,
+      1000.0
+     ],
+     "chest": [
+      675.0,
+      790.0
+     ],
+     "eyes": [
+      {
+       "x": 623.0,
+       "y": 455.5,
+       "w": 24.0,
+       "h": 75.0
+      },
+      {
+       "x": 673.0,
+       "y": 435.0,
+       "w": 32.0,
+       "h": 72.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        724.0,
+        532.0
+       ],
+       "tip": [
+        756.0,
+        436.0
+       ],
+       "width": 20.0
+      },
+      {
+       "root": [
+        705.0,
+        544.0
+       ],
+       "tip": [
+        702.0,
+        781.0
+       ],
+       "width": 13.0
+      },
+      {
+       "root": [
+        742.0,
+        861.0
+       ],
+       "tip": [
+        817.0,
+        436.0
+       ],
+       "width": 40.0
+      }
+     ],
+     "motion": "think",
+     "depth": "near",
+     "minus": [
+      [
+       [
+        0.9,
+        2.3
+       ],
+       [
+        474.6,
+        2.3
+       ],
+       [
+        474.6,
+        997.7
+       ],
+       [
+        0.9,
+        997.7
+       ]
+      ],
+      [
+       [
+        805.7,
+        723.8
+       ],
+       [
+        825.4,
+        735.1
+       ],
+       [
+        860.5,
+        706.9
+       ],
+       [
+        904.4,
+        699.0
+       ],
+       [
+        943.9,
+        737.3
+       ],
+       [
+        965.8,
+        710.3
+       ],
+       [
+        988.6,
+        723.8
+       ],
+       [
+        983.3,
+        791.4
+       ],
+       [
+        999.1,
+        859.1
+       ],
+       [
+        999.1,
+        960.5
+       ],
+       [
+        983.3,
+        976.3
+       ],
+       [
+        878.1,
+        978.6
+       ],
+       [
+        807.9,
+        971.8
+       ],
+       [
+        801.8,
+        904.2
+       ],
+       [
+        804.4,
+        836.5
+       ],
+       [
+        796.9,
+        780.2
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "carrot",
+     "box": [
+      795.0,
+      680.0,
+      1000.0,
+      990.0
+     ],
+     "motion": "sleep",
+     "depth": "near",
+     "outline": [
+      [
+       [
+        797.4,
+        703.5
+       ],
+       [
+        813.2,
+        714.8
+       ],
+       [
+        829.8,
+        730.6
+       ],
+       [
+        860.5,
+        703.5
+       ],
+       [
+        904.4,
+        694.5
+       ],
+       [
+        943.9,
+        732.8
+       ],
+       [
+        965.8,
+        705.7
+       ],
+       [
+        989.5,
+        714.8
+       ],
+       [
+        985.1,
+        791.4
+       ],
+       [
+        997.4,
+        847.8
+       ],
+       [
+        996.5,
+        938.0
+       ],
+       [
+        983.3,
+        976.3
+       ],
+       [
+        878.1,
+        980.8
+       ],
+       [
+        807.9,
+        974.1
+       ],
+       [
+        800.9,
+        904.2
+       ],
+       [
+        803.5,
+        842.2
+       ],
+       [
+        795.6,
+        780.2
+       ]
+      ]
+     ]
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "lights": [
+    {
+     "x": 83.0,
+     "y": 455.0,
+     "r": 184.0,
+     "colour": "#ffe9b8",
+     "strength": 0.24,
+     "flicker": 0.05,
+     "rays": 33.0
+    }
+   ],
+   "bed": "room",
+   "look": [
+    [
+     300.0,
+     480.0
+    ],
+    [
+     650.0,
+     480.0
+    ],
+    [
+     890.0,
+     850.0
+    ]
+   ]
+  },
+  {
+   "id": "n_7b38a4a7",
+   "place": "classroom",
+   "time": "day",
+   "mood": "funny",
+   "function": "the ingredient is missing, and Pepper sees her chance",
+   "action": "The jar of Dragon's Tooth is empty; Cumin puts her fist to her chin and thinks; Pepper turns round with wide eyes.",
+   "figures": [
+    {
+     "who": "cumin",
+     "box": [
+      360.0,
+      195.0,
+      580.0,
+      790.0
+     ],
+     "head": [
+      487.0,
+      470.0
+     ],
+     "neck": [
+      480.0,
+      560.0
+     ],
+     "chest": [
+      470.0,
+      650.0
+     ],
+     "mouth": {
+      "x": 508.5,
+      "y": 515.5,
+      "w": 19.0,
+      "h": 25.0,
+      "drawn": "closed"
+     },
+     "eyes": [
+      {
+       "x": 483.5,
+       "y": 471.5,
+       "w": 15.0,
+       "h": 27.0
+      },
+      {
+       "x": 510.5,
+       "y": 451.0,
+       "w": 13.0,
+       "h": 24.0
+      }
+     ],
+     "motion": "think"
+    },
+    {
+     "who": "pepper",
+     "box": [
+      15.0,
+      340.0,
+      262.0,
+      940.0
+     ],
+     "head": [
+      158.0,
+      575.0
+     ],
+     "neck": [
+      140.0,
+      665.0
+     ],
+     "chest": [
+      150.0,
+      760.0
+     ],
+     "eyes": [
+      {
+       "x": 147.5,
+       "y": 560.5,
+       "w": 19.0,
+       "h": 45.0
+      },
+      {
+       "x": 168.5,
+       "y": 552.5,
+       "w": 13.0,
+       "h": 41.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        108.0,
+        610.0
+       ],
+       "tip": [
+        88.0,
+        665.0
+       ],
+       "width": 22.0
+      }
+     ],
+     "motion": "lean",
+     "depth": "near"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      0.0,
+      678.0,
+      96.0,
+      905.0
+     ],
+     "motion": "sleep",
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "lights": [
+    {
+     "x": 745.0,
+     "y": 190.0,
+     "r": 150.0,
+     "colour": "#ffe9b8",
+     "strength": 0.2,
+     "flicker": 0.04,
+     "rays": 128.0
+    }
+   ],
+   "bed": "room",
+   "sounds": [
+    {
+     "kind": "glass",
+     "at": 0.02,
+     "gain": -6.0
+    }
+   ],
+   "look": [
+    [
+     850.0,
+     680.0
+    ],
+    [
+     490.0,
+     480.0
+    ],
+    [
+     160.0,
+     580.0
+    ]
+   ]
+  },
+  {
+   "id": "n_337c0bbd",
+   "place": "living room",
+   "time": "day",
+   "mood": "funny",
+   "function": "nobody else wants to go",
+   "action": "Cumin shouts from the back; Cayenne snaps without putting her paper down; Thyme only mumbles and lights a match.",
+   "figures": [
+    {
+     "who": "cumin",
+     "box": [
+      2.0,
+      445.0,
+      90.0,
+      870.0
+     ],
+     "head": [
+      48.0,
+      600.0
+     ],
+     "neck": [
+      48.0,
+      640.0
+     ],
+     "chest": [
+      45.0,
+      680.0
+     ],
+     "mouth": {
+      "x": 48.0,
+      "y": 620.5,
+      "w": 6.0,
+      "h": 21.0
+     },
+     "motion": "shout",
+     "depth": "far"
+    },
+    {
+     "who": "cayenne",
+     "box": [
+      100.0,
+      160.0,
+      430.0,
+      965.0
+     ],
+     "head": [
+      232.0,
+      430.0
+     ],
+     "neck": [
+      215.0,
+      520.0
+     ],
+     "chest": [
+      215.0,
+      620.0
+     ],
+     "mouth": {
+      "x": 238.5,
+      "y": 480.5,
+      "w": 17.0,
+      "h": 43.0
+     },
+     "eyes": [
+      {
+       "x": 227.5,
+       "y": 391.5,
+       "w": 17.0,
+       "h": 21.0
+      },
+      {
+       "x": 248.0,
+       "y": 394.0,
+       "w": 6.0,
+       "h": 16.0
+      }
+     ],
+     "motion": "talk"
+    },
+    {
+     "who": "thyme",
+     "box": [
+      590.0,
+      230.0,
+      860.0,
+      965.0
+     ],
+     "head": [
+      705.0,
+      580.0
+     ],
+     "neck": [
+      712.0,
+      660.0
+     ],
+     "chest": [
+      715.0,
+      720.0
+     ],
+     "mouth": {
+      "x": 703.0,
+      "y": 629.5,
+      "w": 28.0,
+      "h": 23.0
+     },
+     "eyes": [
+      {
+       "x": 718.0,
+       "y": 579.0,
+       "w": 24.0,
+       "h": 12.0
+      }
+     ],
+     "motion": "sit"
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "lights": [
+    {
+     "x": 530.0,
+     "y": 860.0,
+     "r": 90.0,
+     "colour": "#ff9a30",
+     "strength": 0.5,
+     "flicker": 0.6
+    },
+    {
+     "x": 510.0,
+     "y": 670.0,
+     "r": 70.0,
+     "colour": "#ffb050",
+     "strength": 0.35,
+     "flicker": 0.5
+    }
+   ],
+   "smoke": [
+    [
+     512.0,
+     470.0
+    ]
+   ],
+   "bed": "fire",
+   "sounds": [
+    {
+     "kind": "paper",
+     "at": 0.4,
+     "gain": -6.0
+    }
+   ],
+   "look": [
+    [
+     60.0,
+     620.0
+    ],
+    [
+     240.0,
+     450.0
+    ],
+    [
+     700.0,
+     600.0
+    ]
+   ]
+  },
+  {
+   "id": "n_75412797",
+   "place": "hallway",
+   "time": "day",
+   "mood": "happy",
+   "function": "Pepper grabs the chance to skip the lesson",
+   "action": "Pepper dashes out of the dark hall with the cat under her arm and hangs in the leap in the bright doorway.",
+   "figures": [
+    {
+     "who": "pepper",
+     "box": [
+      550.0,
+      80.0,
+      935.0,
+      935.0
+     ],
+     "head": [
+      872.0,
+      350.0
+     ],
+     "neck": [
+      862.0,
+      420.0
+     ],
+     "chest": [
+      845.0,
+      500.0
+     ],
+     "mouth": {
+      "x": 869.5,
+      "y": 394.0,
+      "w": 15.0,
+      "h": 30.0
+     },
+     "eyes": [
+      {
+       "x": 870.5,
+       "y": 339.5,
+       "w": 15.0,
+       "h": 31.0
+      },
+      {
+       "x": 887.0,
+       "y": 360.0,
+       "w": 10.0,
+       "h": 34.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        853.0,
+        320.0
+       ],
+       "tip": [
+        812.0,
+        345.0
+       ],
+       "width": 14.0
+      },
+      {
+       "root": [
+        640.0,
+        545.0
+       ],
+       "tip": [
+        558.0,
+        555.0
+       ],
+       "width": 14.0
+      }
+     ],
+     "motion": "run",
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "lights": [
+    {
+     "x": 850.0,
+     "y": 380.0,
+     "r": 150.0,
+     "colour": "#fff2dc",
+     "strength": 0.3,
+     "rays": 160.0
+    }
+   ],
+   "bed": "room",
+   "sounds": [
+    {
+     "kind": "footstep",
+     "at": 0.12
+    },
+    {
+     "kind": "whoosh",
+     "at": 0.2
+    },
+    {
+     "kind": "door",
+     "at": 0.42,
+     "gain": -4.0
+    }
+   ],
+   "look": [
+    [
+     420.0,
+     480.0
+    ],
+    [
+     840.0,
+     460.0
+    ]
+   ],
+   "camera": "hold"
+  },
+  {
+   "id": "n_8997a7a8",
+   "place": "winter sky",
+   "time": "day",
+   "mood": "happy",
+   "function": "Pepper is sure that this will be easy",
+   "action": "Pepper races through the snowy sky on her broom, tools on her back; a bird is thrown out of her way and stays behind.",
+   "figures": [
+    {
+     "who": "pepper",
+     "box": [
+      268.0,
+      330.0,
+      702.0,
+      835.0
+     ],
+     "head": [
+      555.0,
+      530.0
+     ],
+     "neck": [
+      540.0,
+      595.0
+     ],
+     "chest": [
+      510.0,
+      620.0
+     ],
+     "mouth": {
+      "x": 555.0,
+      "y": 557.0,
+      "w": 16.0,
+      "h": 18.0
+     },
+     "eyes": [
+      {
+       "x": 554.0,
+       "y": 527.5,
+       "w": 12.0,
+       "h": 19.0
+      },
+      {
+       "x": 571.5,
+       "y": 530.5,
+       "w": 7.0,
+       "h": 17.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        440.0,
+        525.0
+       ],
+       "tip": [
+        352.0,
+        565.0
+       ],
+       "width": 40.0
+      },
+      {
+       "root": [
+        520.0,
+        500.0
+       ],
+       "tip": [
+        503.0,
+        462.0
+       ],
+       "width": 14.0
+      },
+      {
+       "root": [
+        360.0,
+        675.0
+       ],
+       "tip": [
+        274.0,
+        670.0
+       ],
+       "width": 90.0
+      }
+     ],
+     "motion": "fly",
+     "depth": "near"
+    },
+    {
+     "who": "bird",
+     "box": [
+      74.0,
+      563.0,
+      188.0,
+      732.0
+     ],
+     "motion": "tumble"
+    },
+    {
+     "who": "feather",
+     "box": [
+      208.0,
+      530.0,
+      234.0,
+      620.0
+     ],
+     "motion": "hover",
+     "depth": "near"
+    },
+    {
+     "who": "feather",
+     "box": [
+      176.0,
+      703.0,
+      214.0,
+      750.0
+     ],
+     "motion": "hover",
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "snow",
+    "wind"
+   ],
+   "bed": "wind",
+   "sounds": [
+    {
+     "kind": "whoosh",
+     "at": 0.01
+    }
+   ],
+   "look": [
+    [
+     520.0,
+     560.0
+    ],
+    [
+     590.0,
+     580.0
+    ]
+   ]
+  },
+  {
+   "id": "n_3b2b7293",
+   "place": "cave of the fire dragon",
+   "time": "night",
+   "mood": "action",
+   "function": "the first dragon does not cooperate",
+   "action": "The dragon draws breath and blows; Pepper and the cat are thrown up over the flames and laugh and scream.",
+   "figures": [
+    {
+     "who": "fire_dragon",
+     "box": [
+      71.0,
+      201.0,
+      519.0,
+      717.0
+     ],
+     "head": [
+      215.0,
+      470.0
+     ],
+     "eyes": [
+      {
+       "x": 190.0,
+       "y": 444.0,
+       "w": 38.0,
+       "h": 44.0
+      },
+      {
+       "x": 251.0,
+       "y": 432.0,
+       "w": 26.0,
+       "h": 46.0
+      }
+     ],
+     "motion": "strike",
+     "minus": [
+      [
+       [
+        307.9,
+        189.2
+       ],
+       [
+        527.2,
+        189.2
+       ],
+       [
+        527.2,
+        815.8
+       ],
+       [
+        237.7,
+        815.8
+       ],
+       [
+        243.0,
+        618.4
+       ],
+       [
+        264.0,
+        604.0
+       ],
+       [
+        276.3,
+        587.1
+       ],
+       [
+        282.9,
+        574.6
+       ],
+       [
+        286.8,
+        562.0
+       ],
+       [
+        289.5,
+        552.6
+       ],
+       [
+        288.6,
+        541.4
+       ],
+       [
+        284.2,
+        530.7
+       ],
+       [
+        277.6,
+        520.1
+       ],
+       [
+        272.4,
+        510.0
+       ],
+       [
+        269.3,
+        503.1
+       ],
+       [
+        272.4,
+        498.7
+       ],
+       [
+        276.8,
+        490.6
+       ],
+       [
+        278.1,
+        480.6
+       ],
+       [
+        275.9,
+        469.9
+       ],
+       [
+        275.4,
+        461.8
+       ],
+       [
+        277.6,
+        451.8
+       ],
+       [
+        282.9,
+        443.6
+       ],
+       [
+        286.0,
+        433.6
+       ],
+       [
+        286.4,
+        424.8
+       ],
+       [
+        290.8,
+        416.0
+       ],
+       [
+        296.5,
+        402.3
+       ],
+       [
+        296.9,
+        344.6
+       ],
+       [
+        303.5,
+        336.5
+       ]
+      ],
+      [
+       [
+        0.9,
+        627.8
+       ],
+       [
+        246.5,
+        627.8
+       ],
+       [
+        246.5,
+        815.8
+       ],
+       [
+        0.9,
+        815.8
+       ]
+      ]
+     ]
+    },
+    {
+     "who": "pepper",
+     "box": [
+      602.0,
+      315.0,
+      887.0,
+      881.0
+     ],
+     "head": [
+      755.0,
+      470.0
+     ],
+     "neck": [
+      748.0,
+      508.0
+     ],
+     "mouth": {
+      "x": 760.0,
+      "y": 485.5,
+      "w": 14.0,
+      "h": 17.0
+     },
+     "loose": [
+      {
+       "root": [
+        777.0,
+        811.0
+       ],
+       "tip": [
+        702.0,
+        838.0
+       ],
+       "width": 27.0
+      },
+      {
+       "root": [
+        685.0,
+        434.0
+       ],
+       "tip": [
+        630.0,
+        410.0
+       ],
+       "width": 27.0
+      },
+      {
+       "root": [
+        742.0,
+        384.0
+       ],
+       "tip": [
+        731.0,
+        341.0
+       ],
+       "width": 22.0
+      },
+      {
+       "root": [
+        724.0,
+        503.0
+       ],
+       "tip": [
+        720.0,
+        434.0
+       ],
+       "width": 27.0
+      }
+     ],
+     "motion": "recoil",
+     "depth": "near",
+     "minus": [
+      [
+       [
+        658.8,
+        302.0
+       ],
+       [
+        718.4,
+        302.0
+       ],
+       [
+        718.4,
+        377.2
+       ],
+       [
+        658.8,
+        377.2
+       ]
+      ]
+     ]
+    }
+   ],
+   "air": [
+    "fire",
+    "embers"
+   ],
+   "lights": [
+    {
+     "x": 396.0,
+     "y": 755.0,
+     "r": 440.0,
+     "colour": "#ff9a30",
+     "strength": 0.35,
+     "flicker": 0.6
+    }
+   ],
+   "bed": "fire",
+   "sounds": [
+    {
+     "kind": "roar",
+     "gain": -3.0
+    },
+    {
+     "kind": "explosion",
+     "at": 0.16
+    },
+    {
+     "kind": "whoosh",
+     "at": 0.2
+    }
+   ],
+   "impact": [
+    262.0,
+    592.0
+   ],
+   "look": [
+    [
+     215.0,
+     480.0
+    ],
+    [
+     500.0,
+     520.0
+    ],
+    [
+     770.0,
+     560.0
+    ]
+   ],
+   "key": true
+  },
+  {
+   "id": "n_c6322c9f",
+   "place": "high above the lake",
+   "time": "day",
+   "mood": "action",
+   "function": "the second dragon is no better",
+   "action": "The air dragon dives with Pepper in its mouth; she pulls at a tooth with both feet against its jaw and does not let go.",
+   "figures": [
+    {
+     "who": "air_dragon",
+     "box": [
+      400.0,
+      0.0,
+      890.0,
+      860.0
+     ],
+     "eyes": [
+      {
+       "x": 756.0,
+       "y": 437.5,
+       "w": 44.0,
+       "h": 77.0
+      }
+     ],
+     "motion": "dive",
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "wind"
+   ],
+   "bed": "wind",
+   "sounds": [
+    {
+     "kind": "whoosh"
+    },
+    {
+     "kind": "roar",
+     "at": 0.62,
+     "gain": -8.0
+    }
+   ],
+   "look": [
+    [
+     720.0,
+     620.0
+    ],
+    [
+     740.0,
+     560.0
+    ]
+   ]
+  },
+  {
+   "id": "n_755c2d22",
+   "place": "swamp",
+   "time": "evening",
+   "mood": "funny",
+   "function": "the third dragon has covered them in mud",
+   "action": "The swamp dragon sways behind Pepper, who calls after the cat; the cat sits there covered in mud, holds the pan and stares.",
+   "figures": [
+    {
+     "who": "swamp_dragon",
+     "box": [
+      190.0,
+      140.0,
+      535.0,
+      690.0
+     ],
+     "head": [
+      405.0,
+      290.0
+     ],
+     "neck": [
+      330.0,
+      230.0
+     ],
+     "motion": "sway",
+     "depth": "far"
+    },
+    {
+     "who": "pepper",
+     "box": [
+      520.0,
+      575.0,
+      652.0,
+      745.0
+     ],
+     "head": [
+      598.0,
+      632.0
+     ],
+     "neck": [
+      598.0,
+      652.0
+     ],
+     "chest": [
+      598.0,
+      670.0
+     ],
+     "mouth": {
+      "x": 599.5,
+      "y": 645.5,
+      "w": 5.0,
+      "h": 5.0
+     },
+     "motion": "talk"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      722.0,
+      608.0,
+      970.0,
+      875.0
+     ],
+     "head": [
+      808.0,
+      700.0
+     ],
+     "neck": [
+      808.0,
+      755.0
+     ],
+     "loose": [
+      {
+       "root": [
+        745.0,
+        640.0
+       ],
+       "tip": [
+        727.0,
+        668.0
+       ],
+       "width": 12.0
+      }
+     ],
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "bed": "swamp",
+   "sounds": [
+    {
+     "kind": "splash",
+     "at": 0.02,
+     "gain": -4.0
+    },
+    {
+     "kind": "roar",
+     "at": 0.42,
+     "gain": -9.0
+    }
+   ],
+   "look": [
+    [
+     640.0,
+     560.0
+    ],
+    [
+     420.0,
+     380.0
+    ],
+    [
+     830.0,
+     730.0
+    ]
+   ]
+  },
+  {
+   "id": "n_4048377e",
+   "place": "rocks of the lightning dragon",
+   "time": "storm night",
+   "mood": "eerie",
+   "function": "the fourth dragon is too much",
+   "action": "Pepper lifts her pliers; the view goes up the glowing body to the head of the dragon, which looks down at her.",
+   "figures": [
+    {
+     "who": "pepper",
+     "box": [
+      104.0,
+      488.0,
+      312.0,
+      800.0
+     ],
+     "motion": "tremble",
+     "depth": "near"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      188.0,
+      735.0,
+      290.0,
+      850.0
+     ],
+     "motion": "tremble",
+     "depth": "near"
+    }
+   ],
+   "air": [
+    "fire",
+    "embers"
+   ],
+   "lights": [
+    {
+     "x": 720.0,
+     "y": 480.0,
+     "r": 330.0,
+     "colour": "#fff0a0",
+     "strength": 0.35,
+     "flicker": 0.75
+    }
+   ],
+   "bed": "wind",
+   "sounds": [
+    {
+     "kind": "thunder",
+     "at": 0.02
+    },
+    {
+     "kind": "thunder",
+     "at": 0.66,
+     "gain": -4.0
+    }
+   ],
+   "look": [
+    [
+     250.0,
+     620.0
+    ],
+    [
+     520.0,
+     260.0
+    ]
+   ],
+   "camera": "reveal"
+  },
+  {
+   "id": "n_7afe2227",
+   "place": "rocky peak",
+   "time": "sunset",
+   "mood": "sad",
+   "function": "Pepper is beaten",
+   "action": "Pepper sits on the peak, chin in her hands, smoke still rising from her hat; she lowers her eyes and gives up.",
+   "figures": [
+    {
+     "who": "pepper",
+     "box": [
+      712.0,
+      285.0,
+      815.0,
+      765.0
+     ],
+     "head": [
+      756.0,
+      440.0
+     ],
+     "neck": [
+      757.0,
+      480.0
+     ],
+     "chest": [
+      758.0,
+      540.0
+     ],
+     "mouth": {
+      "x": 754.5,
+      "y": 464.0,
+      "w": 9.0,
+      "h": 12.0,
+      "drawn": "closed"
+     },
+     "eyes": [
+      {
+       "x": 748.0,
+       "y": 437.5,
+       "w": 8.0,
+       "h": 19.0
+      },
+      {
+       "x": 762.0,
+       "y": 437.5,
+       "w": 10.0,
+       "h": 19.0
+      }
+     ],
+     "motion": "sit",
+     "depth": "near"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      664.0,
+      520.0,
+      716.0,
+      640.0
+     ],
+     "head": [
+      692.0,
+      580.0
+     ],
+     "motion": "laugh",
+     "depth": "near"
+    }
+   ],
+   "lights": [
+    {
+     "x": 282.0,
+     "y": 803.0,
+     "r": 70.0,
+     "colour": "#ff9a60",
+     "strength": 0.45,
+     "flicker": 0.1
+    }
+   ],
+   "smoke": [
+    [
+     760.0,
+     305.0
+    ]
+   ],
+   "bed": "wind",
+   "look": [
+    [
+     600.0,
+     520.0
+    ],
+    [
+     745.0,
+     520.0
+    ]
+   ],
+   "camera": "push"
+  },
+  {
+   "id": "n_fbb28831",
+   "place": "rocky peak",
+   "time": "night",
+   "mood": "tense",
+   "function": "the turn: Pepper does not give up",
+   "action": "Pepper lifts her head, clenches both fists and shouts; the cat bursts into tears.",
+   "figures": [
+    {
+     "who": "pepper",
+     "box": [
+      495.0,
+      0.0,
+      862.0,
+      1000.0
+     ],
+     "head": [
+      665.0,
+      540.0
+     ],
+     "neck": [
+      690.0,
+      750.0
+     ],
+     "chest": [
+      690.0,
+      900.0
+     ],
+     "mouth": {
+      "x": 660.5,
+      "y": 664.0,
+      "w": 31.0,
+      "h": 60.0
+     },
+     "eyes": [
+      {
+       "x": 622.5,
+       "y": 507.0,
+       "w": 23.0,
+       "h": 66.0
+      },
+      {
+       "x": 681.5,
+       "y": 512.5,
+       "w": 35.0,
+       "h": 73.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        738.0,
+        560.0
+       ],
+       "tip": [
+        770.0,
+        430.0
+       ],
+       "width": 14.0
+      }
+     ],
+     "motion": "shout",
+     "depth": "near"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      326.0,
+      770.0,
+      552.0,
+      1000.0
+     ],
+     "motion": "tremble",
+     "depth": "near"
+    }
+   ],
+   "bed": "night",
+   "sounds": [
+    {
+     "kind": "impact",
+     "at": 0.02,
+     "gain": -3.0
+    }
+   ],
+   "look": [
+    [
+     560.0,
+     480.0
+    ],
+    [
+     665.0,
+     540.0
+    ]
+   ],
+   "camera": "push",
+   "key": true
+  },
+  {
+   "id": "n_c824969f",
+   "place": "farm",
+   "time": "morning",
+   "mood": "funny",
+   "function": "a new day",
+   "action": "The cock stretches, crows into the rising sun and holds the last note; the hens gaze at him.",
+   "figures": [
+    {
+     "who": "rooster",
+     "box": [
+      470.0,
+      265.0,
+      645.0,
+      870.0
+     ],
+     "head": [
+      508.0,
+      360.0
+     ],
+     "neck": [
+      508.0,
+      500.0
+     ],
+     "loose": [
+      {
+       "root": [
+        560.0,
+        590.0
+       ],
+       "tip": [
+        632.0,
+        560.0
+       ],
+       "width": 30.0
+      },
+      {
+       "root": [
+        520.0,
+        345.0
+       ],
+       "tip": [
+        548.0,
+        350.0
+       ],
+       "width": 14.0
+      }
+     ],
+     "motion": "shout",
+     "depth": "near"
+    },
+    {
+     "who": "hens",
+     "box": [
+      275.0,
+      790.0,
+      432.0,
+      1000.0
+     ],
+     "motion": "hover",
+     "depth": "near"
+    },
+    {
+     "who": "hens",
+     "box": [
+      606.0,
+      790.0,
+      752.0,
+      1000.0
+     ],
+     "motion": "hover",
+     "depth": "near"
+    }
+   ],
+   "lights": [
+    {
+     "x": 515.0,
+     "y": 330.0,
+     "r": 100.0,
+     "colour": "#fff4c8",
+     "strength": 0.35,
+     "flicker": 0.1
+    }
+   ],
+   "crop": [
+    24.0,
+    55.0,
+    1000.0,
+    1000.0
+   ],
+   "bed": "forest",
+   "look": [
+    [
+     510.0,
+     620.0
+    ],
+    [
+     515.0,
+     600.0
+    ]
+   ],
+   "camera": "push"
+  },
+  {
+   "id": "n_3cfb24d4",
+   "place": "window of the witch house",
+   "time": "next morning",
+   "mood": "funny",
+   "function": "something is going on outside",
+   "action": "Cumin pushes the shutters open; an enormous tooth falls past her nose and is gone; she stares after it.",
+   "figures": [
+    {
+     "who": "cumin",
+     "box": [
+      262.0,
+      352.0,
+      562.0,
+      850.0
+     ],
+     "head": [
+      368.0,
+      610.0
+     ],
+     "neck": [
+      350.0,
+      750.0
+     ],
+     "chest": [
+      340.0,
+      820.0
+     ],
+     "mouth": {
+      "x": 385.5,
+      "y": 685.0,
+      "w": 13.0,
+      "h": 50.0
+     },
+     "eyes": [
+      {
+       "x": 356.5,
+       "y": 588.0,
+       "w": 29.0,
+       "h": 80.0
+      },
+      {
+       "x": 384.5,
+       "y": 561.5,
+       "w": 19.0,
+       "h": 63.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        300.0,
+        520.0
+       ],
+       "tip": [
+        278.0,
+        640.0
+       ],
+       "width": 24.0
+      }
+     ],
+     "motion": "recoil"
+    },
+    {
+     "who": "tooth",
+     "box": [
+      600.0,
+      265.0,
+      985.0,
+      840.0
+     ],
+     "motion": "drop_through",
+     "depth": "near"
+    }
+   ],
+   "bed": "forest",
+   "sounds": [
+    {
+     "kind": "door",
+     "at": 0.03
+    },
+    {
+     "kind": "whoosh",
+     "at": 0.3
+    },
+    {
+     "kind": "crash",
+     "at": 0.86,
+     "gain": -2.0
+    }
+   ],
+   "look": [
+    [
+     480.0,
+     600.0
+    ],
+    [
+     560.0,
+     600.0
+    ]
+   ],
+   "camera": "hold"
+  },
+  {
+   "id": "n_9b8d2347",
+   "place": "garden of the witch house",
+   "time": "next morning",
+   "mood": "happy",
+   "function": "the reveal: Pepper has opened a free practice for dragons",
+   "action": "Pepper holds up the tooth she has pulled; the view opens and goes down past the waiting dragons to the sign at the gate.",
+   "figures": [
+    {
+     "who": "red_dragon",
+     "box": [
+      235.0,
+      185.0,
+      890.0,
+      1000.0
+     ],
+     "eyes": [
+      {
+       "x": 818.0,
+       "y": 346.5,
+       "w": 52.0,
+       "h": 53.0
+      }
+     ],
+     "motion": "tremble"
+    },
+    {
+     "who": "green_dragon",
+     "box": [
+      0.0,
+      300.0,
+      228.0,
+      880.0
+     ],
+     "head": [
+      110.0,
+      380.0
+     ],
+     "eyes": [
+      {
+       "x": 79.5,
+       "y": 337.5,
+       "w": 41.0,
+       "h": 37.0
+      },
+      {
+       "x": 145.0,
+       "y": 340.0,
+       "w": 48.0,
+       "h": 44.0
+      }
+     ],
+     "motion": "sway",
+     "depth": "near"
+    },
+    {
+     "who": "purple_dragon",
+     "box": [
+      865.0,
+      240.0,
+      1000.0,
+      905.0
+     ],
+     "motion": "tremble",
+     "depth": "near"
+    },
+    {
+     "who": "pepper",
+     "box": [
+      505.0,
+      224.0,
+      614.0,
+      370.0
+     ],
+     "head": [
+      538.0,
+      258.0
+     ],
+     "neck": [
+      540.0,
+      271.0
+     ],
+     "chest": [
+      545.0,
+      284.0
+     ],
+     "mouth": {
+      "x": 538.5,
+      "y": 265.5,
+      "w": 9.0,
+      "h": 7.0
+     },
+     "eyes": [
+      {
+       "x": 534.0,
+       "y": 259.5,
+       "w": 6.0,
+       "h": 7.0
+      },
+      {
+       "x": 540.5,
+       "y": 258.5,
+       "w": 5.0,
+       "h": 7.0
+      }
+     ],
+     "motion": "talk"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      465.0,
+      320.0,
+      518.0,
+      368.0
+     ]
+    },
+    {
+     "who": "cumin",
+     "box": [
+      308.0,
+      402.0,
+      374.0,
+      448.0
+     ],
+     "head": [
+      342.0,
+      432.0
+     ],
+     "motion": "recoil",
+     "depth": "far"
+    }
+   ],
+   "air": [
+    "dust"
+   ],
+   "bed": "forest",
+   "sounds": [
+    {
+     "kind": "pop",
+     "at": 0.05
+    },
+    {
+     "kind": "rumble",
+     "at": 0.09,
+     "gain": -8.0
+    },
+    {
+     "kind": "sparkle",
+     "at": 0.5,
+     "gain": -6.0
+    }
+   ],
+   "impact": [
+    600.0,
+    225.0
+   ],
+   "look": [
+    [
+     640.0,
+     320.0
+    ],
+    [
+     500.0,
+     330.0
+    ],
+    [
+     380.0,
+     700.0
+    ]
+   ],
+   "camera": "reveal",
+   "key": true
+  },
+  {
+   "id": "n_d32a87e1",
+   "place": "window of the witch house",
+   "time": "next morning",
+   "mood": "funny",
+   "function": "the joke: all of it for nothing",
+   "action": "Cumin shows the page with the plant; Pepper freezes with her hand in her mouth; the cat has fainted.",
+   "figures": [
+    {
+     "who": "cumin",
+     "box": [
+      70.0,
+      220.0,
+      460.0,
+      1000.0
+     ],
+     "head": [
+      215.0,
+      440.0
+     ],
+     "neck": [
+      205.0,
+      590.0
+     ],
+     "chest": [
+      210.0,
+      720.0
+     ],
+     "mouth": {
+      "x": 239.0,
+      "y": 526.5,
+      "w": 12.0,
+      "h": 41.0
+     },
+     "eyes": [
+      {
+       "x": 202.5,
+       "y": 442.5,
+       "w": 19.0,
+       "h": 53.0
+      },
+      {
+       "x": 223.5,
+       "y": 407.5,
+       "w": 17.0,
+       "h": 45.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        120.0,
+        380.0
+       ],
+       "tip": [
+        97.0,
+        700.0
+       ],
+       "width": 32.0
+      }
+     ],
+     "motion": "talk"
+    },
+    {
+     "who": "pepper",
+     "box": [
+      560.0,
+      0.0,
+      1000.0,
+      425.0
+     ],
+     "head": [
+      700.0,
+      130.0
+     ],
+     "eyes": [
+      {
+       "x": 668.5,
+       "y": 158.5,
+       "w": 19.0,
+       "h": 55.0
+      },
+      {
+       "x": 701.0,
+       "y": 116.5,
+       "w": 28.0,
+       "h": 63.0
+      }
+     ],
+     "loose": [
+      {
+       "root": [
+        678.0,
+        200.0
+       ],
+       "tip": [
+        672.0,
+        385.0
+       ],
+       "width": 20.0
+      }
+     ],
+     "motion": "tremble"
+    },
+    {
+     "who": "carrot",
+     "box": [
+      755.0,
+      180.0,
+      1000.0,
+      880.0
+     ],
+     "loose": [
+      {
+       "root": [
+        978.0,
+        480.0
+       ],
+       "tip": [
+        960.0,
+        840.0
+       ],
+       "width": 24.0
+      }
+     ],
+     "motion": "sleep",
+     "depth": "near"
+    }
+   ],
+   "bed": "forest",
+   "sounds": [
+    {
+     "kind": "paper",
+     "at": 0.02,
+     "gain": -6.0
+    }
+   ],
+   "look": [
+    [
+     240.0,
+     500.0
+    ],
+    [
+     700.0,
+     200.0
+    ],
+    [
+     840.0,
+     300.0
+    ]
+   ]
+  }
+ ],
+ "so_far": "Cumin has no Dragon's Tooth left. Pepper sets out to pull teeth from dragons, fails four times, opens a free dragon dentist, and learns that Dragon's Tooth is a plant."
+}

@@ -1,0 +1,6 @@
+# The voice and listening programs run in their own Python (tools\voice), because eSpeak NG inside kokoro-onnx is GPL.
+kokoro-onnx==0.6.1
+faster-whisper==1.2.1
+soundfile==0.14.0
+psutil==7.2.2
+onnxruntime==1.32.0

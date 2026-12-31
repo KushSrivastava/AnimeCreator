@@ -169,8 +169,8 @@ class Read(Strict):
 
 Emotion = Literal["neutral", "happy", "angry", "sad", "afraid", "surprised", "tired", "teasing", "whisper", "shout"]
 Mood = Literal["calm", "happy", "funny", "tense", "action", "sad", "eerie"]
-Motion = Literal["still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "fly", "run", "fall", "strike", "recoil", "jump", "laugh", "enter_left",
-                 "enter_right", "drop_in", "rise", "sway"]
+Motion = Literal["still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "fly", "run", "fall", "strike", "recoil", "jump", "laugh", "shout",
+                 "enter_left", "enter_right", "drop_in", "drop_through", "rise", "dive", "tumble", "sway"]
 Air = Literal["snow", "rain", "embers", "dust", "smoke", "fire", "wind"]
 Bed = Literal["none", "room", "wind", "rain", "fire", "forest", "night", "sea", "city", "crowd", "swamp", "cave", "snow"]
 Per = Annotated[float, Field(ge=-50, le=1050)]          # thousandths of the panel's width or height
@@ -210,6 +210,7 @@ class Figure(Strict):
     motion: Motion = "still"
     depth: Literal["front", "near", "middle", "far"] = "middle"
     outline: list[list[Spot]] = []                      # drawn by hand where the automatic cut-out fails
+    plus: list[list[Spot]] = []                         # parts that the automatic cut-out misses
     minus: list[list[Spot]] = []                        # what does not belong to it
 
 
@@ -220,6 +221,7 @@ class Light(Strict):
     colour: str = Field("#ffd890", pattern="^#[0-9a-fA-F]{6}$")
     strength: float = Field(0.4, ge=0, le=1)
     flicker: float = Field(0.0, ge=0, le=1)
+    rays: float | None = None                           # beams go this way, in degrees: 0 right, 90 down
 
 
 class Sound(Strict):
@@ -239,6 +241,8 @@ class PanelNote(Strict):
     figures: list[Figure] = []
     air: list[Air] = []
     lights: list[Light] = []
+    smoke: list[Spot] = []                              # where smoke or steam rises
+    crop: Area | None = None                            # the picture itself, where the panel's box holds more than that
     bed: Bed | None = None                              # what is heard all the time in this place
     sounds: list[Sound] = []
     impact: Spot | None = None                          # where a blow lands
