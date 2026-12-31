@@ -32,4 +32,7 @@ Git, Python and FFmpeg are not on PATH. Git is `C:\Users\ASUS\VVVV\tools\git\cmd
 - EEVEE's default of 64 samples and compressed PNG make a frame about five times slower.
 - `scene.view_settings.view_transform` must be `Standard`, or Blender changes the comic's colours.
 - `blender/` runs inside Blender's own Python and shares no code with `src/`. They talk through `job.json`.
+- Blender 5 reads `{}` in a render path as a formula. `render_shot.py` doubles the braces.
+- Start programs with `jobs.start`, so that they end together with the app, even when it is killed.
+- Blender mixes light, `render.py` mixes finished colours. The same `alpha` gives different darkness; `fallback.py` converts it.
 - On Windows a virus scanner can hold a fresh file for a moment. Use `files.write_json` and `files.replace`.

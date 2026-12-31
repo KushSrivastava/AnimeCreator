@@ -73,7 +73,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 ## Foundation
 
-### - [ ] Task 1: Project skeleton, tools and safety rules
+### - [x] Task 1: Project skeleton, tools and safety rules
 
 **Files:** create `setup.ps1`, `ac.cmd`, `pyproject.toml`, `.gitignore`, `.env.example`, `CLAUDE.md` (under 100 lines), `PROGRESS.md`, `THIRD_PARTY.md`, `.claude/settings.json`, `.claude/hooks/fast-tests.ps1`, `src/animecreator/__init__.py`, `src/animecreator/cli.py`, `tests/test_setup.py`
 
@@ -86,20 +86,20 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests:** `test_version_command` returns 0 and prints a version. `test_settings_deny_rules` finds the three rules. `test_gitignore` covers `.env`, `projects/`, `models/*.onnx`, `tools/`, `.venv/`. `test_hook_skips_when_active` gives exit code 0 in under 2 s.
 
-### - [ ] Task 2: Files, stage cache, errors and turns
+### - [x] Task 2: Files, stage cache, errors and turns
 
 **Files:** `files.py`, `stages.py`, `errors.py`, `jobs.py`; tests `test_files.py`, `test_stages.py`, `test_jobs.py`
 
 **Produces:**
 - `files.write_json(path: Path, data) -> None`, `files.read_json(path: Path)`, `files.digest(*parts) -> str`
 - `errors.AppError(code: str, message: str, next_step: str, retry: bool = False)`
-- `stages.Stage(name, version, inputs, outputs, run, check)`; `stages.run(project, name, force=False) -> StageResult(status, seconds, error)`; status is `done | skipped | stale | waiting | failed | unchecked`
+- `stages.Stage(name, version, inputs, outputs, run, check)`; `stages.run(project, name, force=False) -> StageResult(status, seconds, error)`; status is `done | skipped | stale | waiting | failed | unchecked | stopped` (`stopped`: the app ended during the stage)
 - `stages.effective(project, name) -> dict`: machine result with `edits/<name>.json` on top; `stages.orphans(project, name) -> list[str]`
 - `jobs.turn(label: str, warn_gb: float = 2.5, stop_gb: float = 1.2)`, a context manager for heavy work; `jobs.run_worker(module: str, job: dict, timeout: int) -> dict`
 
 **Tests:** unchanged inputs are `skipped`; a changed setting makes the next stages `stale`; an edit survives a forced rerun; an edit for a missing id appears in `orphans`; two processes asking for a turn never overlap; a lock left by a dead process is taken over; a kill during a write leaves the old file whole; everything works in a folder named `my [манга] 日本 test`.
 
-### - [ ] Task 3: Test pages with known answers
+### - [x] Task 3: Test pages with known answers
 
 **Files:** `tests/synth.py`, `tests/fetch_pages.py`, `tests/truth/*.json`, `tests/test_synth.py`
 
@@ -114,7 +114,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 ## M0: Blender proof
 
-### - [ ] Task 4: Blender launcher that survives crashes
+### - [x] Task 4: Blender launcher that survives crashes
 
 **Files:** `schema.py` (render types only: `BlenderJob, Layer, Shot, ShotArt, RenderResult`; Task 10 adds the rest), `animate/blender.py`, `blender/render_shot.py`, `blender/common.py`, `tests/test_blender.py`
 
@@ -125,7 +125,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests (`blender`, small frames):** six known colours come back within 2 of 255; killing Blender after frame 3 and starting again gives all frames, and frames 1 to 3 keep their time stamp; a truncated PNG is made again; a Python error in a template gives `blender_failed` with the last error line; a run with a missing `blender.exe` names the fix.
 
-### - [ ] Task 5: Moving through a panel
+### - [x] Task 5: Moving through a panel
 
 **Files:** `blender/templates/parallax.py`, `depth_plate.py`; `art/layers.py` (loading only); test `test_templates_camera.py`
 
@@ -133,7 +133,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests (`blender`):** with a sideways camera, a near layer moves at least 1.5 times as far as a far one; the frame has no empty edge at the start, middle and end; the first frame at rest matches the source within 2 of 255; edge pixels of a cut-out over a contrasting plate show no light or dark ring.
 
-### - [ ] Task 6: Characters that live
+### - [x] Task 6: Characters that live
 
 **Files:** `blender/templates/cutout.py`, `face.py`; test `test_templates_cast.py`
 
@@ -144,7 +144,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests (`blender`):** poses change on every 2nd frame with cadence 2 and every 3rd with cadence 3, while the camera changes on each frame; pixels outside the character box do not change with a still camera; with no joints given the shot still renders and moves; the mouth area differs between closed and open.
 
-### - [ ] Task 7: Impact, weather, light
+### - [x] Task 7: Impact, weather, light
 
 **Files:** `blender/templates/fx.py`, `weather.py`, `light.py`, `set3d.py`; test `test_templates_fx.py`
 
@@ -152,7 +152,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests (`blender`):** an impact frame appears at the exact frame and for its exact length; two flashes closer than 1/3 s are refused; weather is the same for the same seed; each effect changes the picture only between `at` and `at + dur`.
 
-### - [ ] Task 8: Tier C with the skill's renderer
+### - [x] Task 8: Tier C with the skill's renderer
 
 **Files:** `vendor/anime_director/` (`render.py`, `ad_common.py`, `soundtrack.py`, `tts.py`, `qc.py`, `validate_plan.py`, LICENSE, NOTICE), `animate/fallback.py`; test `test_fallback.py`
 
@@ -160,7 +160,7 @@ tests/      synth.py  fetch_pages.py  truth/  test_*.py
 
 **Tests:** the clip has the exact frame count, size and rate; the notice file is present; the same shot description renders in both tiers.
 
-### - [ ] Task 9: The proof, then **STOP**
+### - [x] Task 9: The proof, then **STOP**
 
 **Files:** `tests/m0/shots.yaml`, `scripts/m0.py`, `docs/M0-REPORT.md`
 
