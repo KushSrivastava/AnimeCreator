@@ -1,0 +1,14 @@
+# AI video on Kaggle's free graphics cards (tier A). Off by default: pages leave this laptop, and it needs your own account.
+# A project also needs "kaggle": true and "share_pages": true in its project.json. See docs/M3-REPORT.md.
+
+enabled = false
+user = ""                                       # your Kaggle user name. The key stays where Kaggle's own program keeps it; this app never reads it
+program = ["kaggle"]                            # pip install kaggle
+model = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"       # Apache-2.0
+accelerator = "NvidiaTeslaT4"
+steps = 30
+hours_a_week = 30.0                             # what your account page says. A tenth of it is never used
+minutes_a_clip = 25.0                           # a guess until the first real run
+minutes_to_start = 20.0                         # loading the model
+longest_wait_hours = 9.0
+look_every = 60.0                               # seconds

@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from animecreator import files, images, jobs, models, stages
+from animecreator import files, images, jobs, models, screen, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
@@ -98,6 +98,8 @@ def panel_jobs(project) -> list[dict]:
         drawn = {key: job["note"].get(key) for key in ("figures", "crop", "air", "erase", "behind") if key != "behind" or job["note"].get(key)}
         if any(figure.get("layer", "auto") != "soft" for figure in drawn["figures"] or []):
             drawn["loose"] = LOOSE
+        if (form := screen.of(project)) is not screen.WIDE:
+            job["aspect"] = drawn["aspect"] = form.aspect
         result.append({**job, "stamp": files.digest("art", VERSION, marks[panel["page"]], panel["bbox"], areas, drawn)})
     return result
 
@@ -135,4 +137,4 @@ def told(project) -> list[str]:
     return [f"In panel {id} lettering covered {part:.0%} of the drawing, so that much of it is painted." for id, part in found.items() if part > MOST_CHANGED]
 
 
-STAGE = Stage("art", 10 * VERSION + LOOSE, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)
+STAGE = Stage("art", 10 * VERSION + LOOSE, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check, settings=("aspect",))

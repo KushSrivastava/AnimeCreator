@@ -2,11 +2,11 @@
 import shutil
 from pathlib import Path
 
-from animecreator import files, stages
-from animecreator.animate import blender, clips, fallback
+from animecreator import files, screen, stages
+from animecreator.animate import blender, clips, fallback, kaggle
 from animecreator.art import layers
 from animecreator.errors import AppError
-from animecreator.schema import Planned, Shot, ShotArt
+from animecreator.schema import Planned, RenderResult, Shot, ShotArt
 from animecreator.sound import voice
 from animecreator.stages import Stage
 
@@ -18,8 +18,28 @@ NOT_ITS_FAULT = {"low_memory", "busy", "disk_full"}                   # the simp
 SIMPLER = [Path(fallback.__file__), fallback.VENDOR / "render.py"]
 
 
-def planned(project) -> list[Planned]:
+def as_planned(project) -> list[Planned]:
     return [Planned(**shot) for shot in stages.effective(project, "shots")["shots"]]
+
+
+def retakes_file(project) -> Path:
+    return project.folder / "state" / f"retakes{'-draft' if is_draft(project) else ''}.json"
+
+
+def retakes(project) -> dict[str, dict]:
+    """The repairs that `retakes.py` decided on: `of` which plan, `tries`, and what to `change`."""
+    path = retakes_file(project)
+    return files.read_json(path) if path.exists() else {}
+
+
+def of(shot: Planned) -> str:
+    return files.digest(shot.model_dump(mode="json"))
+
+
+def planned(project) -> list[Planned]:
+    """The plan together with the repairs that belong to it."""
+    kept = retakes(project)
+    return [Planned(**{**shot.model_dump(), **kept[shot.id]["change"]}) if shot.id in kept and kept[shot.id]["of"] == of(shot) else shot for shot in as_planned(project)]
 
 
 def is_draft(project) -> bool:
@@ -99,17 +119,17 @@ def _draw(project, tier: str, shot: Shot, art: ShotArt, draft: bool):
     target = clip(project, shot.id, draft)
     target.parent.mkdir(parents=True, exist_ok=True)
     if tier == "C":
-        return fallback.render(shot, art, target, draft)
+        return fallback.render(shot, art, target, draft, screen.of(project))
     frames = project.folder / "work" / f"{shot.id}{'-draft' if draft else ''}"
-    result = blender.render(blender.plan(shot, art, draft), frames)
+    result = blender.render(blender.plan(shot, art, draft, screen.of(project)), frames)
     blender.clip(frames, target, FPS)
     shutil.rmtree(frames, ignore_errors=True)
     return result
 
 
-def _make(project, plan: Planned, draft: bool) -> None:
+def _make(project, plan: Planned, draft: bool, why: str = "") -> None:
     shot, art = ready(project, plan)
-    wanted, failures = "B" if plan.tier == "A" else plan.tier, []       # AI clips come with M3
+    wanted, failures = "B" if plan.tier == "A" else plan.tier, [why] if why else []
     stamp = _stamp(shot, art, wanted, draft)
     if _is_finished(project, plan, stamp, draft):
         return
@@ -128,6 +148,26 @@ def _make(project, plan: Planned, draft: bool) -> None:
     raise AppError("shot_failed", f"Shot {plan.id} could not be made. {' '.join(dict.fromkeys(failures))}", "Run the art step for its panel again.", retry=True)
 
 
+def _from_kaggle(project, shots: list[Planned], count: int, draft: bool) -> dict[str, str]:
+    """Shots that a person wished from the video model. Returns why Blender has to make a shot after all."""
+    reasons = kaggle.make(project, shots, count)
+    for shot in shots:
+        if reasons[shot.id]:
+            continue
+        stamp = files.digest(kaggle.raw(project, shot.id), shot.seconds, screen.of(project).sized(draft))
+        if _is_finished(project, shot, stamp, draft):
+            continue
+        try:
+            kaggle.fit(project, shot, clip(project, shot.id, draft), draft)
+        except AppError as error:
+            reasons[shot.id] = error.message
+            continue
+        frames = round(shot.seconds * FPS)
+        files.write_json(_note(project, shot.id, draft), {"id": shot.id, "stamp": stamp, "planned": "A", "tier": "A", "why": "", **RenderResult(frames=frames, drawn=frames, seconds=0, seconds_per_frame=0, peak_mb=0).model_dump()})
+        print(f"  shot {shot.number} ({shot.id}): {shot.seconds:.1f} s, tier A, from Kaggle", flush=True)
+    return {id: why for id, why in reasons.items() if why}
+
+
 def run(project, only: list[str] | None = None, draft: bool | None = None) -> None:
     draft, shots = is_draft(project) if draft is None else draft, planned(project)
     if only is None:
@@ -136,13 +176,16 @@ def run(project, only: list[str] | None = None, draft: bool | None = None) -> No
             if old.stem not in known:
                 old.unlink()
     todo = [shot for shot in shots if only is None or shot.id in only]
+    wished = [shot for shot in todo if shot.tier == "A"]
+    stay = _from_kaggle(project, wished, len(shots), draft) if wished else {}
+    todo = [shot for shot in todo if shot.tier != "A" or shot.id in stay]
     waiting = [shot for shot in todo if not _is_finished(project, shot, _stamp(*ready(project, shot), "B" if shot.tier == "A" else shot.tier, draft), draft)]
     if waiting:
         _room(project, waiting, draft)
     failed = []
     for shot in waiting:
         try:
-            _make(project, shot, draft)
+            _make(project, shot, draft, stay.get(shot.id, ""))
         except AppError as error:
             if error.code != "shot_failed":
                 raise
@@ -153,7 +196,7 @@ def run(project, only: list[str] | None = None, draft: bool | None = None) -> No
 
 def check(project) -> list[str]:
     draft, problems = is_draft(project), []
-    size = (1280, 720) if draft else (1920, 1080)
+    size = screen.size(project)
     for shot in planned(project):
         path = clip(project, shot.id, draft)
         found = clips.look(path) if path.exists() else {}
@@ -164,4 +207,4 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("animate", 1, inputs=("shots.yaml", "art", "scenes", "voice.json", "audio/voice"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, blender.FIGURES, *SIMPLER))
+STAGE = Stage("animate", 1, inputs=("shots.yaml", "art", "scenes", "voice.json", "audio/voice"), outputs=("clips",), run=run, check=check, settings=("draft", "aspect"), code=(blender.SCRIPTS, blender.FIGURES, *SIMPLER))

@@ -10,15 +10,16 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from animecreator import files, images, jobs, stages, timeline
+from animecreator import files, images, jobs, screen, stages, timeline
 from animecreator.animate import clips
 from animecreator.animate import stage as animate
 from animecreator.art import canvas
 from animecreator.errors import AppError
 from animecreator.schema import PanelNote, Planned
+from animecreator.sound import mix
 from animecreator.stages import Stage
 
-FPS, WIDE = timeline.FPS, 42                            # letters in a line of a subtitle
+FPS = timeline.FPS
 HOLD, LEAST = 0.3, 0.8                                  # seconds that a subtitle stays after its words, and at least
 OUT, IN = 7, 8                                          # frames that a picture takes to become black, and to come back
 WARNING = "This film was made from pages marked for personal use. Do not publish or share it: you have not said that you may."
@@ -44,33 +45,33 @@ def name(project) -> str:
 
 # ---- subtitles
 
-def wrap(text: str) -> list[str] | None:
+def wrap(text: str, wide: int = screen.WIDE.letters) -> list[str] | None:
     """One line, or two of about the same length. None: it is too long for one subtitle."""
-    if len(text) <= WIDE:
+    if len(text) <= wide:
         return [text]
-    cuts = [m.start() for m in re.finditer(" ", text) if m.start() <= WIDE and len(text) - m.start() - 1 <= WIDE]
+    cuts = [m.start() for m in re.finditer(" ", text) if m.start() <= wide and len(text) - m.start() - 1 <= wide]
     if not cuts:
         return None
     best = min(cuts, key=lambda at: abs(at - (len(text) - at)) - 8 * (text[at - 1] in ",.!?;:…"))
     return [text[:best], text[best + 1:]]
 
 
-def split(text: str) -> list[list[str]]:
+def split(text: str, wide: int = screen.WIDE.letters) -> list[list[str]]:
     """The subtitles for a line. They end where a sentence or a part of it ends, if they can."""
-    words = [word[i:i + WIDE] for word in text.split() for i in range(0, len(word), WIDE)]
+    words = [word[i:i + wide] for word in text.split() for i in range(0, len(word), wide)]
     result = []
     while words:
         rest = " ".join(words)
-        if wrap(rest):
-            return [*result, wrap(rest)]
-        most = max(n for n in range(1, len(words)) if wrap(" ".join(words[:n])))
+        if wrap(rest, wide):
+            return [*result, wrap(rest, wide)]
+        most = max(n for n in range(1, len(words)) if wrap(" ".join(words[:n]), wide))
 
         def worth(n: int) -> float:
             end = words[n - 1][-1]
             left = len(" ".join(words[n:]))
             return n / most + (0.6 if end in ".!?…" else 0.35 if end in ",;:" else 0) - (0.5 if left < 14 else 0)
         best = max(range(max(1, most // 3), most + 1), key=worth)
-        result.append(wrap(" ".join(words[:best])))
+        result.append(wrap(" ".join(words[:best]), wide))
         words = words[best:]
     return result
 
@@ -78,17 +79,17 @@ def split(text: str) -> list[list[str]]:
 def cues(project) -> list[Cue]:
     times, voices = timeline.of(project), {line["id"]: line for line in project.read("voice")["lines"]}
     lines = {line["id"]: line for line in stages.effective(project, "script")["lines"]}
-    heads, signs, result = _heads(project), _signs(project), []
+    heads, signs, result, form = _heads(project), _signs(project), [], screen.of(project)
     for id, at in times.lines():
-        long, parts = voices[id]["seconds"], split(lines[id]["text_en"])
+        long, parts = voices[id]["seconds"], split(lines[id]["text_en"], form.letters)
         sizes = np.cumsum([0] + [sum(map(len, part)) for part in parts]) / sum(sum(map(len, part)) for part in parts) * long
         mouth = voices[id]["mouth"]
         pauses = [a for (a, state), (b, _) in zip(mouth, mouth[1:]) if state == "closed" and b - a > 0.07]
         starts = [0.0, *(min([p for p in pauses if abs(p - t) < 0.6] or [t], key=lambda p: abs(p - t)) for t in sizes[1:-1])]      # a new subtitle comes in a pause
         for number, part in enumerate(parts):
             end = starts[number + 1] if number + 1 < len(parts) else max(long + HOLD, LEAST)
-            top = _covers(times, heads, at + (starts[number] + end) / 2)
-            boxed = any(_on_words(times, signs, at + t, part, top) for t in np.linspace(starts[number], end, 5))
+            top = _covers(times, heads, at + (starts[number] + end) / 2, form)
+            boxed = any(_on_words(times, signs, at + t, part, top, form) for t in np.linspace(starts[number], end, 5))
             result.append(Cue(id, at + starts[number], at + end, "\n".join(part), top, lines[id]["speaker"] == "narrator", boxed))
     scenes = [*(times.starts[shot.id] / FPS for shot in times.shots if shot.transition == "fade"), times.seconds - times.card / FPS]
     return [Cue(**{**asdict(cue), "end": min([cue.end, *([after.start] if after else []), *(at for at in scenes if at > cue.start + LEAST / 2)])}) for cue, after in zip(result, [*result[1:], None])]
@@ -100,7 +101,7 @@ def _heads(project) -> dict[str, list[tuple]]:
     for raw in stages.effective(project, "reading")["panels"]:
         if raw["id"] in panels:
             note = PanelNote(**raw)
-            place = canvas.of(panels[raw["id"]], note)
+            place = canvas.of(panels[raw["id"]], note, screen.of(project).aspect)
             for figure in note.figures:
                 if figure.head:
                     head, box = place.point(*figure.head), place.box(figure.box)
@@ -116,19 +117,19 @@ def _signs(project) -> dict[str, list[list]]:
     stay = {text["id"] for text in reading.get("texts", []) if text.get("keep") or text["kind"] == "sign"}
     for text in read.get("texts", []):
         if text["id"] in stay and text["panel"] in panels and text["panel"] in notes:
-            place, box = canvas.of(panels[text["panel"]], PanelNote(**notes[text["panel"]])), text["bbox"]
+            place, box = canvas.of(panels[text["panel"]], PanelNote(**notes[text["panel"]]), screen.of(project).aspect), text["bbox"]
             found.setdefault(text["panel"], []).append([*place.from_page(*box[:2]), *place.from_page(*box[2:])])
     return found
 
 
-def _on_words(times: timeline.Times, signs: dict, t: float, rows: list[str], top: bool) -> bool:
+def _on_words(times: timeline.Times, signs: dict, t: float, rows: list[str], top: bool, form: screen.Screen) -> bool:
     """True when a subtitle would lie on lettering of the picture."""
     shot = next((shot for shot in reversed(times.shots) if times.starts[shot.id] / FPS <= t), times.shots[0])
     x, y, w = view(shot, t - times.starts[shot.id] / FPS)
-    wide, high, off = 27 * max(map(len, rows)) / 1920, 74 * len(rows) / 1080, 58 / 1080        # about the size of its letters
+    wide, high, off = 0.48 * form.font * max(map(len, rows)) / form.width, 1.32 * form.font * len(rows) / form.height, (form.above if top else form.below) / form.height        # about the size of its letters
     upper = off if top else 1 - off - high
     left, right = x - wide / 2 * w, x + wide / 2 * w
-    above, below = (y + (v - 0.5) * w * 9 / 16 for v in (upper, upper + high))
+    above, below = (y + (v - 0.5) * w / form.aspect for v in (upper, upper + high))
     return any(a < right and c > left and b < below and d > above for a, b, c, d in signs.get(shot.panels[0], []))
 
 
@@ -138,12 +139,18 @@ def view(shot: Planned, t: float) -> tuple[float, float, float]:
     return tuple(float(np.interp(t, [key.t for key in keys], [getattr(key, name) for key in keys])) for name in "xyw")
 
 
-def _covers(times: timeline.Times, heads: dict, t: float) -> bool:
+def _covers(times: timeline.Times, heads: dict, t: float, form: screen.Screen) -> bool:
     """True when a subtitle at the bottom would lie on a face, and one at the top would not."""
     shot = next((shot for shot in reversed(times.shots) if times.starts[shot.id] / FPS <= t), times.shots[0])
     x, y, w = view(shot, t - times.starts[shot.id] / FPS)
-    seen = [((a - x) / w + 0.5, (b - y) / (w * 9 / 16) + 0.5, size / (w * 9 / 16)) for a, b, size in heads.get(shot.panels[0], [])]
+    seen = [((a - x) / w + 0.5, (b - y) / (w / form.aspect) + 0.5, size / (w / form.aspect)) for a, b, size in heads.get(shot.panels[0], [])]
     seen = [head for head in seen if 0.12 < head[0] < 0.88 and head[1] < 1.1]
+    if form is screen.TALL:                             # here the words stand well above the lower edge
+        rows = 2 * 1.32 * form.font / form.height
+
+        def on(low: float) -> bool:
+            return any(b + size > low and b - 1.3 * size < low + rows for _, b, size in seen)
+        return on(1 - form.below / form.height - rows) and not on(form.above / form.height)
     return any(b + size > 0.84 for _, b, size in seen) and not any(-0.1 < b - 1.3 * size < 0.2 for _, b, size in seen)
 
 
@@ -157,14 +164,14 @@ def _srt(found: list[Cue]) -> str:
     return "\n".join(f"{number}\n{_clock(cue.start, ',')} --> {_clock(cue.end, ',')}\n{cue.text}\n" for number, cue in enumerate(found, 1))
 
 
-def _ass(found: list[Cue]) -> str:
+def _ass(found: list[Cue], form: screen.Screen = screen.WIDE) -> str:
     def line(cue: Cue) -> str:
         text = cue.text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", r"\N")
-        return f"Dialogue: 0,{_clock(cue.start, '.')},{_clock(cue.end, '.')},{'Told' if cue.told else 'Said'}{'Box' if cue.boxed else ''},,0,0,0,,{{\\an{8 if cue.top else 2}}}{text}"
-    style = "Segoe UI Semibold,56,&H00FFFFFF,&H00FFFFFF,&H00181010,&H90000000,0,{},0,0,100,100,0.4,0,1,3.4,1.2,2,160,160,58,1"
+        return f"Dialogue: 0,{_clock(cue.start, '.')},{_clock(cue.end, '.')},{'Told' if cue.told else 'Said'}{'Box' if cue.boxed else ''},,0,0,{form.above if cue.top and form.above != form.below else 0},,{{\\an{8 if cue.top else 2}}}{text}"
+    style = f"Segoe UI Semibold,{form.font},&H00FFFFFF,&H00FFFFFF,&H00181010,&H90000000,0,{{}},0,0,100,100,0.4,0,1,3.4,1.2,2,{form.side},{form.side},{form.below},1"
     strip = style.replace("&H90000000", "&H38181010").replace(",1,3.4,1.2,", ",4,2,14,")         # style 4 of libass: one dark field behind all rows
     return "\n".join([
-        "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1920", "PlayResY: 1080", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "YCbCr Matrix: TV.709", "", "[V4+ Styles]",
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {form.width}", f"PlayResY: {form.height}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "YCbCr Matrix: TV.709", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding", f"Style: Said,{style.format(0)}", f"Style: Told,{style.format(-1)}", f"Style: SaidBox,{strip.format(0)}", f"Style: ToldBox,{strip.format(-1)}", "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *map(line, found), ""])
@@ -190,7 +197,7 @@ def _still(work: Path, project, shot: Planned, part: float) -> np.ndarray:
 def _card(back: np.ndarray, project) -> np.ndarray:
     """The end card: the title and whose comic it is, over a dark and blurred picture of the film."""
     high, wide = back.shape[:2]
-    unit = high / 1080
+    unit = min(high, wide) / 1080
     dark = cv2.GaussianBlur(back, (0, 0), 28 * unit).astype(np.float32) * 0.30
     card = Image.fromarray(cv2.cvtColor(dark.astype(np.uint8), cv2.COLOR_BGR2RGB))
     draw = ImageDraw.Draw(card)
@@ -258,16 +265,16 @@ def run(project, draft: bool | None = None) -> Path:
         files.write_text(work / "film.srt", _srt(found))
         burn = project.settings.get("subtitles", "burn") == "burn" and bool(found)
         if burn:
-            files.write_text(work / "film.ass", _ass(found))
+            files.write_text(work / "film.ass", _ass(found, screen.of(project)))
         files.write_text(work / "filter.txt", ",".join([*_fades(times), *(["ass=film.ass"] if burn else []), "format=yuv420p"]))
         soft = () if burn or not found else ("-i", "film.srt", "-map", "2:s", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng")
         inputs = ("-f", "concat", "-safe", "0", "-i", "clips.txt", "-i", project.folder / "audio/mix.wav")
         _ffmpeg(work, *inputs, *soft[:2], "-map", "0:v", "-map", "1:a", *soft[2:], "-/filter:v", "filter.txt", "-frames:v", times.frames, "-t", f"{times.seconds:.5f}", *LOOK, *speed,
-                "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-metadata", f"title={project.settings['title']}", "-metadata:s:a:0", "language=eng", "-movflags", "+faststart", "film.mp4", what="The film")
+                *mix.COMPRESSED, "-ar", "48000", "-metadata", f"title={project.settings['title']}", "-metadata:s:a:0", "language=eng", "-movflags", "+faststart", "film.mp4", what="The film")
     made = clips.look(work / "film.mp4").get("frames", 0)
     if made != times.frames:
         raise AppError("edit_failed", f"The film has {made} frames and should have {times.frames}.", "Run the animate step again, then the edit step.", retry=True)
-    images.write(work / "film.jpg", cv2.resize(still, (1280, 720), interpolation=cv2.INTER_AREA))
+    images.write(work / "film.jpg", cv2.resize(still, screen.of(project).sized(draft=True), interpolation=cv2.INTER_AREA))
     files.write_text(work / "film.txt", "\n\n".join(filter(None, [project.settings["title"], project.settings.get("credit", ""),
                                                                   "The voices are synthetic (Kokoro). Music and effects are generated. Animated with AnimeCreator.", warning])) + "\n")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -290,4 +297,4 @@ def check(project) -> list[str]:
 
 
 STAGE = Stage("edit", 3, inputs=("shots.yaml", "clips", "audio/mix.wav", "script.json", "voice.json", "read.json", "reading.json"), outputs=("edit.json", "out/<film>.mp4", "out/<film>.srt"), run=run, check=check,
-              settings=("draft", "end_card", "title", "credit", "rights", "subtitles"))
+              settings=("draft", "aspect", "end_card", "title", "credit", "rights", "subtitles"))

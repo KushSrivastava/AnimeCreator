@@ -79,15 +79,17 @@ def test_it_stops_when_a_stage_waits_or_fails(toy, capsys):
     assert film.make(project, yes=True) == film.FAILED and "Mend it." in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("bad, tries", [("black", 3), ("lettering", 1)])
-def test_a_black_shot_is_made_again_twice_at_most(toy, monkeypatch, bad, tries):
+@pytest.mark.parametrize("retakes, tries", [([["L3"], ["L5"], []], 3), ([[]], 1)])
+def test_a_shot_is_made_again_while_a_retake_can_help(toy, monkeypatch, capsys, retakes, tries):
+    """Which shots, and at most how often, is decided in retakes.py and tested in test_retakes.py."""
     project, ran = toy
-    forgotten = []
-    monkeypatch.setattr(film.animate, "forget", lambda project, ids: forgotten.append(ids))
-    files.write_json(project.folder / "out/report.json", {"checks": [{"name": bad, "shots": ["sh_2"], "status": "failed", "problems": ["x"]}]})
+    monkeypatch.setattr(film.retakes, "plan", lambda project: [film.retakes.Retake("sh_2", "black", rung, "made again") for rung in retakes.pop(0)])
+    monkeypatch.setattr(film.retakes, "told", lambda project: ["Give sh_2 another view."])
     project.answers["check"] = [stages.StageResult("failed", 0, {"message": "x", "next_step": ""})] * 5
     assert film.make(project, yes=True) == film.FAILED
-    assert ran.count("animate") == tries and forgotten == [["sh_2"]] * (tries - 1)
+    assert ran.count("animate") == tries
+    said = capsys.readouterr().out
+    assert said.count("sh_2 was black") == tries - 1 and said.count("another view") == 1
 
 
 def test_a_project_is_used_by_one_command_only(home):
@@ -172,3 +174,40 @@ def test_a_page_that_was_replaced_is_noticed_when_the_project_is_opened(home):
     assert projects.load(project.id).settings["source_digest"] != before
     source.rename(home / "moved")
     assert projects.load(project.id).settings["source_digest"] == before, "the pages were taken in already, so the project still works"
+
+
+def test_review_opens_the_page_and_serves_it(home, monkeypatch, capsys):
+    from animecreator.review import server
+    project, opened, served = projects.create(pages(home / "comic"), "own", title="Small"), [], []
+    assert cli.main(["review", project.id]) == 1 and "have not been read yet" in capsys.readouterr().err
+
+    class Fake:
+        def __init__(self, project, port):
+            self.server_address = ("127.0.0.1", port)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def serve_forever(self):
+            served.append(self.server_address[1])
+    monkeypatch.setattr(server, "Server", Fake)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    assert cli.main(["review", project.id, "--port", "9001"]) == 0
+    assert opened == ["http://127.0.0.1:9001/"] and served == [9001] and "Ctrl+C" in capsys.readouterr().out
+    assert cli.main(["review", project.id, "--no-browser"]) == 0 and len(opened) == 1
+
+
+def test_an_approved_plan_goes_on_without_yes(toy, monkeypatch, capsys):
+    project, ran = toy
+    files.write_json(project.folder / "edit.json", {"film": "out/toy.mp4"})
+    files.write_json(project.folder / "out/report.json", {"checks": [], "notes": []})
+    monkeypatch.setattr(film.review, "is_approved", lambda project: True)
+    assert film.make(project) == film.OK and ran[-1] == "check"
+
+
+def test_the_plan_names_the_review_page(toy, capsys):
+    project, _ = toy
+    assert film.make(project) == film.WAITING and f"ac review {project.id}" in capsys.readouterr().out

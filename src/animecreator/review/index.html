@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="key" content="%KEY%">
+<title>Review</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; --back: light-dark(#f4f3ef, #17191d); --card: light-dark(#ffffff, #21242a); --line: light-dark(#d8d5cc, #383c45); --text: light-dark(#22252b, #e8e6e0);
+        --soft: light-dark(#6a6e77, #a2a6af); --main: light-dark(#0b6b62, #54c5b8); --on-main: light-dark(#ffffff, #10201e); --bad: light-dark(#b3261e, #ff8f85); }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; background: var(--back); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+h1 { font-size: 17px; margin: 0 8px 0 0; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+#said { flex: 1; min-width: 180px; color: var(--soft); }
+#said.bad { color: var(--bad); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; min-height: 0; }
+#stage { overflow: auto; padding: 16px; }
+#stage svg { display: block; width: 100%; margin: 0 auto 16px; background: #fff; touch-action: none; }
+#side { overflow: auto; border-left: 1px solid var(--line); padding: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.card.on { outline: 2px solid var(--main); }
+.card.open { border-left: 4px solid var(--bad); }
+.row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: end; margin-top: 8px; }
+label { display: grid; gap: 2px; font-size: 12px; color: var(--soft); flex: 1; min-width: 84px; }
+label.tick { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+input, select, textarea, button { font: inherit; color: inherit; }
+input:not([type=checkbox]), select, textarea { width: 100%; padding: 5px 7px; background: var(--back); border: 1px solid var(--line); border-radius: 5px; font-size: 14px; }
+textarea { resize: vertical; min-height: 44px; }
+button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); cursor: pointer; }
+button:hover { border-color: var(--main); }
+button.main, button[aria-pressed=true] { background: var(--main); border-color: var(--main); color: var(--on-main); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+.id { color: var(--soft); font-size: 12px; }
+rect.panel { fill: none; stroke: #d43b2f; pointer-events: stroke; cursor: pointer; }
+rect.text { fill: #0b6b62; fill-opacity: .10; stroke: #0b6b62; cursor: move; }
+rect.text.quiet { stroke: #7a7a7a; fill: #7a7a7a; }
+rect.text.bad { stroke: #b3261e; fill: #b3261e; }
+rect.on { stroke-dasharray: none; fill-opacity: .24; }
+rect.grip { fill: #fff; stroke: #0b6b62; cursor: nwse-resize; }
+circle.point { stroke: #fff; }
+svg.aim, svg.aim * { cursor: crosshair !important; }
+@media (max-width: 900px) { body { height: auto; } main { grid-template-columns: 1fr; } #side { border-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Review</h1>
+  <button id="tab-texts" aria-pressed="true">Lettering</button>
+  <button id="tab-people" aria-pressed="false">Voices</button>
+  <button id="tab-shots" aria-pressed="false">Shots</button>
+  <span id="said" role="status">Loading…</span>
+  <button id="add">Add lettering</button>
+  <button id="approve" class="main">Approve</button>
+</header>
+<main>
+  <section id="stage" aria-label="Pages"></section>
+  <section id="side" aria-label="Details"></section>
+</main>
+<script>
+'use strict';
+const KEY = document.querySelector('meta[name=key]').content, $ = id => document.getElementById(id), SVG = 'http://www.w3.org/2000/svg';
+const KINDS = ['speech', 'thought', 'narration', 'sfx', 'sign'], VOICED = KINDS.slice(0, 3);
+const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'afraid', 'surprised', 'tired', 'teasing', 'whisper', 'shout'];
+const POINTS = { head: '#e08a00', neck: '#0077cc', chest: '#7a3db8' };
+let state = null, tab = 'texts', chosen = null, aim = null, player = null;      // aim: {what: 'point' | 'box', ...} waits for a click or a drag on the page
+
+// Everything that comes from the project is put in as text, never as HTML.
+function make(tag, about = {}, ...inside) {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(about)) {
+    if (name.startsWith('on')) el.addEventListener(name.slice(2), value); else if (name in el && name !== 'list') el[name] = value; else el.setAttribute(name, value);
+  }
+  el.append(...inside.filter(part => part !== null && part !== undefined && part !== false));
+  return el;
+}
+function draw(tag, about, parent) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(about)) el.setAttribute(name, value);
+  parent.append(el);
+  return el;
+}
+function say(words, bad = false) { $('said').textContent = words; $('said').className = bad ? 'bad' : ''; }
+async function ask(method, path, data) {
+  let reply, said;
+  try {
+    reply = await fetch(path, { method, headers: { 'X-Review-Key': KEY, 'Content-Type': 'application/json' }, body: data ? JSON.stringify(data) : undefined });
+    said = await reply.json();
+  } catch { throw Error('The review page has been stopped. Start it again with: ac review'); }
+  if (!reply.ok) throw Error([said.message, said.next_step].filter(Boolean).join(' '));
+  return said;
+}
+let line = Promise.resolve();                                                   // one request after the other, so that each knows the newest version
+function save(changes, then) {
+  line = line.then(async () => {
+    say('Saving…');
+    try {
+      const said = await ask('POST', '/api/save', { version: state.version, changes });
+      if (then) then(said);
+      await load();
+      say('Saved.');
+    } catch (error) {
+      try { await load(); } catch { /* the first message says more */ }
+      say(error.message, true);
+    }
+  });
+  return line;
+}
+async function load() { state = await ask('GET', '/api/state'); show(); }
+
+// ---- the parts of a form
+const field = (name, control) => make('label', {}, name, control);
+const choice = (options, value, change) => {
+  const el = make('select', { onchange: () => change(el.value) }, ...options.map(o => Array.isArray(o) ? make('option', { value: o[0] }, o[1]) : make('option', { value: o }, o)));
+  if (value && ![...el.options].some(o => o.value === value)) el.append(make('option', { value }, value));
+  el.value = value;
+  return el;
+};
+const words = (value, change, about = {}) => { const el = make('textarea', { value: value || '', onchange: () => change(el.value.trim()), ...about }); return el; };
+const number = (value, change, about = {}) => { const el = make('input', { type: 'number', value, step: 'any', onchange: () => el.value !== '' && change(+el.value), ...about }); return el; };
+
+// ---- the pages
+function where(svg, event) { const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; }
+function openText(text) { return VOICED.includes(text.kind) && !text.cut && !text.english && text.source_lang !== 'en'; }
+function pages() {
+  const stage = $('stage'), top = stage.scrollTop;
+  stage.replaceChildren(...state.pages.map(page => {
+    const svg = document.createElementNS(SVG, 'svg'), u = Math.max(page.width, page.height) / 900;
+    svg.setAttribute('viewBox', `0 0 ${page.width} ${page.height}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Page ${page.number}`); svg.dataset.page = page.id;
+    svg.style.maxWidth = page.height > 2.2 * page.width ? '760px' : '1200px';
+    if (aim) svg.classList.add('aim');
+    draw('image', { href: '/file/' + page.file.split('/').map(encodeURIComponent).join('/'), width: page.width, height: page.height }, svg);
+    for (const panel of state.panels.filter(p => p.page === page.id)) {
+      const [a, b, c, d] = panel.bbox, on = chosen === panel.id;
+      const box = draw('rect', { x: a, y: b, width: c - a, height: d - b, class: 'panel' + (on ? ' on' : ''), 'stroke-width': (on ? 4 : 2) * u }, svg);
+      box.addEventListener('click', () => { if (!aim) { chosen = panel.id; show(); } });
+      draw('text', { x: a + 8 * u, y: b + 26 * u, 'font-size': 24 * u, fill: '#d43b2f', stroke: '#fff', 'stroke-width': 5 * u, 'paint-order': 'stroke', 'font-weight': 700 }, svg).textContent = panel.order + 1;
+      if (on) grips(svg, panel, u, bbox => save({ read: { panels: { [panel.id]: { bbox } } } }));
+      if (on) for (const figure of state.figures[panel.id] || []) for (const [point, colour] of Object.entries(POINTS)) if (figure[point]) {
+        draw('circle', { cx: a + figure[point][0] * (c - a) / 1000, cy: b + figure[point][1] * (d - b) / 1000, r: 7 * u, fill: colour, class: 'point', 'stroke-width': 2 * u }, svg);
+      }
+    }
+    for (const text of state.texts.filter(t => t.page === page.id)) {
+      const [a, b, c, d] = text.bbox, on = chosen === text.id;
+      const box = draw('rect', { x: a, y: b, width: c - a, height: d - b, class: 'text' + (on ? ' on' : '') + (openText(text) ? ' bad' : VOICED.includes(text.kind) && !text.cut ? '' : ' quiet'), 'stroke-width': (on ? 4 : 2) * u }, svg);
+      box.append(Object.assign(document.createElementNS(SVG, 'title'), { textContent: text.source_text }));
+      drag(svg, box, (dx, dy) => { box.setAttribute('x', a + dx); box.setAttribute('y', b + dy); }, (dx, dy) => {
+        chosen = text.id;
+        if (Math.hypot(dx, dy) < 3 * u) { show(); document.querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); } else save({ read: { texts: { [text.id]: { bbox: inside([a + dx, b + dy, c + dx, d + dy], page) } } } });
+      });
+      if (on) grips(svg, text, u, bbox => save({ read: { texts: { [text.id]: { bbox } } } }));
+    }
+    svg.addEventListener('pointerdown', event => aimed(svg, page, event, u), true);
+    return svg;
+  }));
+  stage.scrollTop = top;
+}
+function inside(box, page) {
+  const [a, b, c, d] = box, x = Math.min(Math.max(0, a), page.width - (c - a)), y = Math.min(Math.max(0, b), page.height - (d - b));
+  return [x, y, x + c - a, y + d - b].map(Math.round).map(v => Math.max(0, v));
+}
+function drag(svg, el, move, end) {
+  el.addEventListener('pointerdown', event => {
+    if (aim || event.button) return;
+    event.preventDefault();
+    const from = where(svg, event), way = e => { const at = where(svg, e); return [at[0] - from[0], at[1] - from[1]]; };
+    const moved = e => move(...way(e)), done = e => { removeEventListener('pointermove', moved); removeEventListener('pointerup', done); end(...way(e)); };
+    addEventListener('pointermove', moved); addEventListener('pointerup', done);
+  });
+}
+function grips(svg, item, u, done) {
+  const [a, b, c, d] = item.bbox, size = 13 * u;
+  for (const [i, j] of [[0, 1], [2, 1], [0, 3], [2, 3]]) {
+    const at = [item.bbox[i], item.bbox[j]], el = draw('rect', { x: at[0] - size / 2, y: at[1] - size / 2, width: size, height: size, class: 'grip', 'stroke-width': 2 * u }, svg);
+    drag(svg, el, (dx, dy) => { el.setAttribute('x', at[0] + dx - size / 2); el.setAttribute('y', at[1] + dy - size / 2); }, (dx, dy) => {
+      const box = [a, b, c, d]; box[i] += dx; box[j] += dy;
+      done([Math.min(box[0], box[2]), Math.min(box[1], box[3]), Math.max(box[0], box[2]), Math.max(box[1], box[3])].map(v => Math.max(0, Math.round(v))));
+    });
+  }
+}
+function aimed(svg, page, event, u) {
+  if (!aim) return;
+  event.preventDefault(); event.stopPropagation();
+  const from = where(svg, event), what = aim;
+  if (what.what === 'point') {
+    const panel = state.panels.find(p => p.id === what.panel), [a, b, c, d] = panel.bbox;
+    if (panel.page !== page.id || from[0] < a || from[0] > c || from[1] < b || from[1] > d) return say(`Click inside panel ${panel.order + 1}.`, true);
+    const figures = structuredClone(state.figures[panel.id]);
+    figures[what.figure][what.point] = [Math.round(1000 * (from[0] - a) / (c - a)), Math.round(1000 * (from[1] - b) / (d - b))];
+    aim = null;
+    return save({ reading: { panels: { [panel.id]: { figures } } } });
+  }
+  const box = draw('rect', { class: 'text on', 'stroke-width': 3 * u }, svg);
+  const area = e => { const to = where(svg, e); return [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.max(from[0], to[0]), Math.max(from[1], to[1])]; };
+  const moved = e => { const [a, b, c, d] = area(e); for (const [k, v] of Object.entries({ x: a, y: b, width: c - a, height: d - b })) box.setAttribute(k, v); };
+  const done = e => {
+    removeEventListener('pointermove', moved); removeEventListener('pointerup', done);
+    aim = null;
+    let [a, b, c, d] = area(e);
+    const middle = [(a + c) / 2, (b + d) / 2], panel = state.panels.find(p => p.page === page.id && middle[0] > p.bbox[0] && middle[0] < p.bbox[2] && middle[1] > p.bbox[1] && middle[1] < p.bbox[3]);
+    if (!panel || c - a < 8 || d - b < 8) { show(); return say('Draw the box over the lettering, inside a panel.', true); }
+    const before = state.texts.filter(t => t.panel === panel.id).map(t => t.order);
+    save({ read: { texts: { new: { page: page.id, panel: panel.id, bbox: inside([a, b, c, d], page), kind: 'speech', source_text: '', source_lang: 'en', order: orderAfter(before.length ? Math.max(...before) : null, panel) } } } }, said => { chosen = said.made.new; });
+  };
+  addEventListener('pointermove', moved); addEventListener('pointerup', done);
+}
+function orderAfter(last, panel) {                                              // halfway to the next lettering
+  if (last === null) {
+    const earlier = state.texts.filter(t => (state.panels.find(p => p.id === t.panel) || panel).order < panel.order).map(t => t.order);
+    last = earlier.length ? Math.max(...earlier) : Math.min(0, ...state.texts.map(t => t.order)) - 1;
+  }
+  const later = state.texts.map(t => t.order).filter(o => o > last);
+  return later.length ? (last + Math.min(...later)) / 2 : last + 1;
+}
+
+// ---- the lists beside them
+function textCard(text, i) {
+  const own = change => save({ reading: { texts: { [text.id]: change } } }), read = change => save({ read: { texts: { [text.id]: change } } });
+  const spoken = state.lines.find(l => l.text_ids.includes(text.id)), voiced = VOICED.includes(text.kind);
+  const card = make('div', { className: 'card' + (chosen === text.id ? ' on' : '') + (openText(text) ? ' open' : '') },
+    make('div', { onclick: () => { chosen = text.id; show(); document.querySelector('rect.text.on')?.scrollIntoView({ block: 'center' }); } }, `${i + 1}. `, make('b', {}, text.english || text.source_text || '(empty)'), ' ', make('span', { className: 'id' }, text.id)));
+  if (openText(text)) card.append(make('div', { className: 'id' }, 'It has no English yet.'));
+  if (chosen !== text.id) return card;
+  const source = words(text.source_text, value => read({ source_text: value }), { lang: text.source_lang }), all = state.texts;
+  const move = way => {
+    const near = all[i + way], far = all[i + 2 * way];
+    read({ order: far ? (near.order + far.order) / 2 : near.order + way });
+  };
+  card.append(field(`Lettering as it was read (${text.source_lang})`, source), field('English, as it is spoken', words(text.english, value => own({ english: value }), { placeholder: text.source_lang === 'en' ? 'Empty: the lettering is right' : 'Write what is said' })),
+    make('div', { className: 'row' }, field('Kind', choice(KINDS, text.kind, kind => own({ kind }))),
+      voiced && field('Speaker', choice(state.people.map(p => [p.id, p.name]), text.speaker, speaker => own({ speaker }))),
+      voiced && field('Feeling', choice(EMOTIONS, text.emotion || 'neutral', emotion => own({ emotion })))),
+    make('div', { className: 'row' },
+      voiced && make('label', { className: 'tick' }, make('input', { type: 'checkbox', checked: !!text.cut, onchange: e => own({ cut: e.target.checked }) }), 'Leave this line out'),
+      voiced && make('label', { className: 'tick' }, make('input', { type: 'checkbox', checked: !!text.keep, onchange: e => own({ keep: e.target.checked }) }), 'Keep it in the picture')),
+    make('div', { className: 'row' }, spoken?.wav && make('button', { onclick: () => play(spoken.wav) }, 'Hear it'),
+      make('button', { disabled: i === 0, onclick: () => move(-1) }, 'Earlier'), make('button', { disabled: i === all.length - 1, onclick: () => move(1) }, 'Later'),
+      make('button', { title: 'Put the cursor between the two parts first', onclick: () => split(text, source) }, 'Split at cursor'),
+      make('button', { onclick: () => { if (confirm(`Take out '${text.source_text}'?`)) { chosen = null; save({ read: { texts: { [text.id]: null } } }); } } }, 'Delete')));
+  return card;
+}
+function split(text, source) {
+  const at = source.selectionStart, first = source.value.slice(0, at).trim(), second = source.value.slice(at).trim(), [a, b, c, d] = text.bbox;
+  if (!first || !second) return say('Put the cursor in the lettering, between the two parts.', true);
+  const middle = Math.round(b + (d - b) * first.length / (first.length + second.length)), later = state.texts.map(t => t.order).filter(o => o > text.order);
+  save({ read: { texts: { [text.id]: { source_text: first, bbox: [a, b, c, Math.max(b + 1, middle)] },
+    new: { page: text.page, panel: text.panel, bbox: [a, Math.min(middle, d - 1), c, d], kind: text.kind, source_text: second, source_lang: text.source_lang, order: later.length ? (text.order + Math.min(...later)) / 2 : text.order + 1 } } }, ...(text.english ? { reading: { texts: { [text.id]: { english: '' } } } } : {}) },
+  said => { const speaker = text.speaker, id = said.made.new; if (VOICED.includes(text.kind) && speaker) save({ reading: { texts: { [id]: { speaker } } } }); });
+}
+function play(wav) { player?.pause(); player = new Audio('/file/' + wav); player.play().catch(() => say('This line cannot be played.', true)); }
+function panelCard() {
+  const panel = state.panels.find(p => p.id === chosen);
+  if (!panel) return null;
+  const figures = state.figures[panel.id] || [];
+  return make('div', { className: 'card on' }, make('h2', {}, `Panel ${panel.order + 1} `, make('span', { className: 'id' }, panel.id)),
+    make('div', { className: 'row' }, field('Its place in the order', number(panel.order + 1, v => save({ read: { panels: { [panel.id]: { order: Math.round(v) - 1 } } } }), { min: 1, step: 1 }))),
+    ...(figures.length ? figures.map((figure, i) => make('div', { className: 'row' }, make('b', {}, state.people.find(p => p.id === figure.who)?.name || figure.who),
+      ...Object.keys(POINTS).map(point => make('button', { 'aria-pressed': String(aim?.figure === i && aim?.point === point), onclick: () => { aim = { what: 'point', panel: panel.id, figure: i, point }; show(); say(`Click on the ${point} in panel ${panel.order + 1}. Esc stops it.`); } }, figure[point] ? `Move ${point}` : `Set ${point}`)))) :
+      [make('p', { className: 'id' }, 'Nobody who moves by themself was noted in this panel.')]));
+}
+function personCard(person) {
+  const known = !!person.voice, set = change => save({ cast: { people: { [person.id]: change } } }), first = state.lines.find(l => l.speaker === person.id && l.wav);
+  return make('div', { className: 'card' }, make('b', {}, person.name), ' ', make('span', { className: 'id' }, person.look || ''),
+    known ? make('div', { className: 'row' }, field('Voice', choice(state.voices, person.voice, voice => set({ voice }))), field('Speed', number(person.speed ?? 1, speed => set({ speed }), { min: .6, max: 1.5, step: .05 })),
+      field('Pitch', number(person.pitch ?? 1, pitch => set({ pitch }), { min: .7, max: 1.4, step: .05 })), first && make('button', { onclick: () => play(first.wav) }, 'Hear a line')) : make('p', { className: 'id' }, 'Says nothing in this film yet.'));
+}
+function shotCard(shot) {
+  const set = change => save({ shots: { shots: { [shot.id]: change } } }), panel = state.panels.find(p => p.id === shot.panels[0]), scene = shot.template.endsWith('.py');
+  const key = (k, i) => make('div', { className: 'row' }, ...['t', 'x', 'y', 'w'].map(name => field({ t: 'At second', x: 'Middle, x', y: 'Middle, y', w: 'Width' }[name], number(k[name], value => set({ camera: shot.camera.map((c, j) => j === i ? { ...c, [name]: value } : c) })))));
+  return make('div', { className: 'card' }, make('b', {}, `Shot ${shot.number}`), panel ? ` (panel ${panel.order + 1}) ` : ' ', make('span', { className: 'id' }, shot.id), make('div', {}, shot.action),
+    make('div', { className: 'row' }, field('Seconds', number(+shot.seconds.toFixed(2), seconds => set({ seconds }), { min: .5, max: 60, step: .1 })), field('Made by', choice([['A', 'A: AI clip'], ['B', 'B: Blender'], ['C', 'C: simple']], shot.tier, tier => set({ tier })))),
+    scene ? make('p', { className: 'id' }, `A scene of this project draws it: ${shot.template}. Its camera is in that file.`) : make('details', {}, make('summary', {}, `Camera, on a drawing of ${shot.art_size[0]} x ${shot.art_size[1]}`), ...shot.camera.map(key)));
+}
+function show() {
+  const side = $('side'), top = side.scrollTop;
+  document.title = `Review: ${state.title}`; $('title').textContent = state.title;
+  $('approve').textContent = state.approved ? 'Approved' : 'Approve'; $('approve').disabled = state.approved;
+  for (const name of ['texts', 'people', 'shots']) $('tab-' + name).setAttribute('aria-pressed', String(tab === name));
+  $('add').setAttribute('aria-pressed', String(aim?.what === 'box'));
+  pages();
+  const lost = state.lost.length ? make('div', { className: 'card open' }, 'These corrections fit nothing any more: ', state.lost.join(', ')) : null, none = what => make('p', { className: 'id' }, what);
+  const lists = { texts: () => [panelCard(), ...state.texts.map(textCard), state.texts.length ? null : none('No lettering was found.')],
+    people: () => state.people.length > 2 || state.people.some(p => p.voice) ? state.people.map(personCard) : [none('The people come after the next step of the film.')],
+    shots: () => state.shots.length ? state.shots.map(shotCard) : [none('The shots are planned after the lines are approved and spoken.')] };
+  side.replaceChildren(...[lost, ...lists[tab]()].filter(Boolean));
+  side.scrollTop = top;
+}
+for (const name of ['texts', 'people', 'shots']) $('tab-' + name).onclick = () => { tab = name; show(); $('side').scrollTop = 0; };
+$('add').onclick = () => { aim = aim ? null : { what: 'box' }; tab = 'texts'; show(); say(aim ? 'Draw a box over the lettering that was missed. Esc stops it.' : ''); };
+$('approve').onclick = () => { line = line.then(async () => { try { const said = await ask('POST', '/api/approve', { version: state.version }); await load(); say(`Approved. ${said.next_step}`); } catch (error) { say(error.message, true); } }); };
+addEventListener('keydown', event => { if (event.key === 'Escape' && aim) { aim = null; show(); say(''); } });
+load().then(() => say('Click on lettering or on a panel to correct it. Every change is saved at once.'), error => say(error.message, true));
+</script>
+</body>
+</html>

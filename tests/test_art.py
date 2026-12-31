@@ -200,7 +200,7 @@ def test_a_reader_can_correct_where_lettering_is(tmp_path):
     files.write_json(tmp_path / "read.json", {"pages": [{"id": "p_1", "file": "pages/01.png"}], "panels": [{"id": "n_1", "page": "p_1", "bbox": [100, 100, 600, 300]}],
                      "texts": [{"id": "t_1", "panel": "n_1", "bbox": [200, 110, 300, 140], "lines": [[200, 110, 300, 140]], "bubble": [190, 100, 320, 150], "kind": "sfx"}]})
     files.write_json(tmp_path / "reading.json", {"panels": [{"id": "n_1"}], "texts": [{"id": "t_1", "kind": "sfx", "box": [100, -50, 900, 500]}]})
-    area = stage.panel_jobs(SimpleNamespace(folder=tmp_path))[0]["areas"][0]
+    area = stage.panel_jobs(SimpleNamespace(folder=tmp_path, settings={}))[0]["areas"][0]
     assert area["text"] == [150, 90, 550, 200] and area["lines"] == [] and area["bubble"] is None
 
 
@@ -210,7 +210,7 @@ def test_words_on_a_screen_can_be_spoken_and_stay(tmp_path):
     text = {"panel": "n_1", "bbox": [200, 110, 300, 140], "lines": [], "bubble": None, "kind": "speech"}
     files.write_json(tmp_path / "read.json", {"pages": [{"id": "p_1", "file": "pages/01.png"}], "panels": [{"id": "n_1", "page": "p_1", "bbox": [100, 100, 600, 300]}], "texts": [{"id": "t_1", **text}, {"id": "t_2", **text}]})
     files.write_json(tmp_path / "reading.json", {"panels": [{"id": "n_1"}], "texts": [{"id": "t_1", "kind": "speech", "keep": True}, {"id": "t_2", "kind": "speech"}]})
-    assert [area["id"] for area in stage.panel_jobs(SimpleNamespace(folder=tmp_path))[0]["areas"]] == ["t_2"]
+    assert [area["id"] for area in stage.panel_jobs(SimpleNamespace(folder=tmp_path, settings={}))[0]["areas"]] == ["t_2"]
 
 
 # ---- more room around a picture
@@ -585,4 +585,4 @@ def test_large_balloons_are_told_and_do_not_stop_the_film(tmp_path, monkeypatch)
     files.write_json(about, {**files.read_json(about), "lettering": 0.44})
     monkeypatch.setattr(stage, "panel_jobs", lambda project: [{"id": "n_1", "out": str(tmp_path / "art/n_1")}])
     assert stage.check(None) == []
-    assert any("n_1" in said and "44%" in said for said in stage.told(SimpleNamespace(folder=tmp_path)))
+    assert any("n_1" in said and "44%" in said for said in stage.told(SimpleNamespace(folder=tmp_path, settings={})))

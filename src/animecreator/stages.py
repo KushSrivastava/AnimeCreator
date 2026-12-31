@@ -1,7 +1,8 @@
 """Runs the stages, skips what is unchanged and lays a person's corrections over the machine's results.
 
 A project is any object with `folder: Path` and `settings: dict`. Machine results are `<stage>.json`.
-Corrections are `edits/<stage>.json`: {"texts": {"t_12ab": {"text_en": "Run!"}, "t_34cd": null}}. null takes something out. A stage never writes there.
+Corrections are `edits/<stage>.json`: {"texts": {"t_12ab": {"text_en": "Run!"}, "t_34cd": null}}. null takes something out,
+and {"new": true, ...} adds something that the machine did not find. A stage never writes there.
 """
 import shutil
 import time
@@ -46,7 +47,8 @@ FINISHED = ("done", "unchecked")
 
 def _fingerprint(project, stage: Stage) -> str:
     inputs = [part for name in stage.inputs for part in (name, project.folder / name, project.folder / "edits" / name.replace(".yaml", ".json"))]
-    return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs, *stage.code)
+    settings = {key: project.settings.get(key) for key in stage.settings if key != "aspect" or project.settings.get(key) == "9:16"}       # films from before this setting are wide
+    return files.digest(stage.name, stage.version, settings, *inputs, *stage.code)
 
 
 def _outputs(project, stage: Stage) -> list:
@@ -142,7 +144,13 @@ def effective(project, name: str) -> dict:
     """The machine's result with the person's corrections on top."""
     data = _result(project, name)
     for table, changes in _edits(project, name).items():
-        data[table] = [{**item, **changes.get(item["id"], {})} for item in data.get(table, []) if changes.get(item["id"], {}) is not None]
+        items = data.get(table, [])
+        known = {item["id"] for item in items}
+        added = [{"id": key, **{field: value for field, value in change.items() if field != "new"}} for key, change in changes.items() if change and change.get("new") and key not in known]
+        items = [{**item, **changes.get(item["id"], {})} for item in items if changes.get(item["id"], {}) is not None] + added
+        if any(change and "order" in change for change in changes.values()):                    # a corrected order moves things
+            items.sort(key=lambda item: item.get("order", float("inf")))
+        data[table] = items
     return data
 
 
@@ -150,4 +158,4 @@ def orphans(project, name: str) -> list[str]:
     """Corrections whose target no longer exists. They are kept and shown, never dropped."""
     data = _result(project, name)
     return [f"{table}/{key}" for table, changes in _edits(project, name).items()
-            for key in changes if key not in {item["id"] for item in data.get(table, [])}]
+            for key, change in changes.items() if key not in {item["id"] for item in data.get(table, [])} and not (change and change.get("new"))]

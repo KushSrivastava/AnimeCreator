@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from animecreator import images, stages, timeline
+from animecreator import images, screen, stages, timeline
 from animecreator.animate import stage as animate
 from animecreator.animate.clips import BIN
 from animecreator.errors import AppError
@@ -32,17 +32,18 @@ def sheet(project, film: Path, out: Path) -> Path:
     times, made = timeline.of(project), animate.made(project)
     lines = {line["id"]: line for line in stages.effective(project, "script")["lines"]}
     numbers = [times.starts[shot.id] + min(round(shot.seconds * timeline.FPS) - 1, int(part * shot.seconds * timeline.FPS)) for shot in times.shots for part in PARTS]
-    pictures = frames(film, numbers)
-    wide, rows = len(PARTS) * WIDTH + 16, -(-len(times.shots) // COLUMNS)
-    whole = Image.new("RGB", (COLUMNS * wide, rows * (HEIGHT + LABEL)), "#16161a")
+    width, height = (WIDTH, HEIGHT) if screen.of(project) is screen.WIDE else (HEIGHT, WIDTH)
+    pictures = frames(film, numbers, width, height)
+    wide, rows = len(PARTS) * width + 16, -(-len(times.shots) // COLUMNS)
+    whole = Image.new("RGB", (COLUMNS * wide, rows * (height + LABEL)), "#16161a")
     draw, font = ImageDraw.Draw(whole), ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 15)
     for number, shot in enumerate(times.shots):
-        x, y = number % COLUMNS * wide, number // COLUMNS * (HEIGHT + LABEL)
+        x, y = number % COLUMNS * wide, number // COLUMNS * (height + LABEL)
         start, tier = times.starts[shot.id] / timeline.FPS, made.get(shot.id, {}).get("tier", "?")
         said = " / ".join(f"{lines[line.id]['speaker']}: {lines[line.id]['text_en']}" for line in shot.lines if line.id in lines)
         draw.text((x + 4, y + 3), f"{shot.number}  {shot.id}  {int(start // 60)}:{start % 60:04.1f}  {shot.seconds:.1f} s  tier {tier}  {shot.size}", font=font, fill="#ffffff")
-        draw.text((x + 4, y + 22), said[:150], font=font, fill="#b8c4ff")
+        draw.text((x + 4, y + 22), said[:wide // 8], font=font, fill="#b8c4ff")
         for i in range(len(PARTS)):
             picture = pictures[number * len(PARTS) + i]
-            whole.paste(Image.fromarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB)), (x + i * WIDTH, y + LABEL))
+            whole.paste(Image.fromarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB)), (x + i * width, y + LABEL))
     return images.write(out, cv2.cvtColor(np.array(whole), cv2.COLOR_RGB2BGR), quality=88)

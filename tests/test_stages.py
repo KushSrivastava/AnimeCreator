@@ -194,3 +194,16 @@ def test_a_correction_can_take_something_out(project, ran):
     both(project)
     files.write_json(project.folder / "edits/read.json", {"texts": {"t_hello": None, "t_world": {"text": "Moon"}}})
     assert [text["text"] for text in stages.effective(project, "read")["texts"]] == ["Moon"]
+
+def test_a_person_can_add_something_that_the_machine_did_not_find(project, ran):
+    both(project)
+    files.write_json(project.folder / "edits/read.json", {"texts": {"t_mine": {"new": True, "text": "between"}, "t_gone": {"text": "?"}}})
+    assert [t["id"] for t in stages.effective(project, "read")["texts"]] == ["t_hello", "t_world", "t_mine"]
+    assert "new" not in stages.effective(project, "read")["texts"][2]
+    assert stages.orphans(project, "read") == ["texts/t_gone"]
+
+
+def test_a_corrected_order_sorts_the_table(project):
+    files.write_json(project.folder / "read.json", {"texts": [{"id": "a", "order": 0}, {"id": "b", "order": 1}, {"id": "c", "order": 2}]})
+    files.write_json(project.folder / "edits/read.json", {"texts": {"a": {"order": 1.5}}})
+    assert [t["id"] for t in stages.effective(project, "read")["texts"]] == ["b", "a", "c"]

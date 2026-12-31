@@ -1,6 +1,7 @@
 """A project: one folder for one film, and its settings."""
 import os
 import re
+import shutil
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,16 +39,29 @@ def _checked(values: dict) -> dict:
                        f"({first['input']!r}).", "Correct it in project.json or in the command.") from error
 
 
-def _folder_for(source: Path, title: str | None) -> Path:
+def _folder_for(source: Path, title: str | None, aspect: str = "16:9") -> Path:
     """The folder that already belongs to this source, or a free one with a readable name."""
     for saved in home().glob("*/project.json"):
-        if files.read_json(saved).get("source") == str(source):
+        known = files.read_json(saved)
+        if known.get("source") == str(source) and known.get("aspect", "16:9") == aspect:
             return saved.parent
     name = re.sub(r"[^a-z0-9]+", "-", (title or source.stem).lower()).strip("-")[:40] or "comic"
+    name += "-vertical" if aspect == "9:16" else ""
     for folder in (home() / name, home() / f"{name}-{files.digest(str(source))[:6]}"):
         if not folder.exists():
             return folder
     raise AppError("project_taken", f"The folder {folder} belongs to something else.", "Rename or move that folder.")
+
+
+FORM = ("art", "clips", "clips-draft", "work", "out", "ask-shots", "shots.yaml", "shots.json", "mix.json", "edit.json", "retakes.json", "retakes-draft.json", "approved.json", "art.json", "animate.json", "sound.json", "check.json", "mix.wav", "project.json")
+
+
+def _tall(source: Path, folder: Path) -> None:
+    """A vertical film begins with everything that the wide one of the same pages already knows: what was read, corrected and spoken."""
+    wide = _folder_for(source, None)
+    if (wide / "project.json").exists():
+        shutil.copytree(wide, folder, ignore=lambda _, names: [name for name in names if name in FORM])
+        files.write_json(folder / "project.json", files.read_json(wide / "project.json"))
 
 
 def create(source: Path, rights: str | None, **options) -> Project:
@@ -55,7 +69,12 @@ def create(source: Path, rights: str | None, **options) -> Project:
     source = Path(source).resolve()
     if not source.exists():
         raise AppError("source_missing", f"There is nothing at {source}.", "Give a PDF, a CBZ, a picture or a folder of pictures.")
-    folder = _folder_for(source, options.get("title"))
+    aspect = options.get("aspect") or "16:9"
+    folder = _folder_for(source, options.get("title"), aspect)
+    if aspect == "9:16" and not folder.exists():
+        if (wide := _folder_for(source, options.get("title"))).exists():
+            folder = wide.with_name(f"{wide.name}-vertical")
+            _tall(source, folder)
     before = files.read_json(folder / "project.json") if (folder / "project.json").exists() else {}
     rights = rights or before.get("rights")
     if rights not in RIGHTS:

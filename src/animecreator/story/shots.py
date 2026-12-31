@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import yaml
 from pydantic import ValidationError
 
-from animecreator import files, stages
+from animecreator import files, screen, stages
 from animecreator.animate import motions
 from animecreator.art import canvas, layers
 from animecreator.schema import PanelNote, Planned, Shot
@@ -21,7 +21,6 @@ NARROWEST = 900                                         # pixels of the art acro
 CLOSER = 1.5                                            # small panels: so much closer than the whole. Two cuts of 1.22 always fit in, so every cut can show another view
 FASTEST = 0.45                                          # of the view's width in a second, on the way from one place to the next
 LONG = 1.2                                              # a picture that is so much longer than the view is seen from end to end
-ASPECT = 16 / 9
 FAMILY = {"hit": ("explosion", "impact", "crash", "pop", "thunder", "glass", "splash"), "move": ("whoosh", "wind")}
 
 
@@ -88,25 +87,28 @@ class Panel:
     """One panel on its way to one or more shots."""
 
     def __init__(self, project, panel: dict, note: PanelNote, beat: dict, items: list[Item], number: int, direction: str = "ltr"):
+        self.aspect = screen.of(project).aspect
+        self.tall = self.aspect < 1
         self.note, self.beat, self.number, self.id = note, beat, number, panel["id"]
-        self.place = canvas.of(panel, note)
+        self.place = canvas.of(panel, note, self.aspect)
         folder = project.folder / "art" / panel["id"]
         self.art, about = files.read_json(folder / "layers.json"), files.read_json(folder / "about.json")
         self.mouths = about.get("mouths", {})
         self.loose, self.soft, self.known = set(about["cut"]), set(about["soft"]), {layer["id"] for layer in self.art["layers"]}
         self.people, self.drawn = layers.names(note.figures), {layer["id"]: layer["box"] for layer in self.art["layers"] if layer["role"] == "front"}
         self.w, self.h = self.place.width, self.place.height
-        self.widest = min(self.w, self.h * ASPECT)
-        self.narrowest = min(NARROWEST, self.widest / CLOSER)
+        self.widest = min(self.w, self.h * self.aspect)
+        self.narrowest = min(NARROWEST * min(1, self.aspect), self.widest / CLOSER)
         self.looks = [self.place.point(*spot) for spot in note.look]
         self.heads = {}
         for name, figure in self.people:
             if figure.head:
                 self.heads.setdefault(figure.who, self.place.point(*figure.head))
+        self.faces = [(*self.place.point(*figure.head), 0.85 * self._head(figure)) for _, figure in self.people if figure.head]
         self.lead = motions.lead(note, self.loose)
         self.items = items
         self.axis, self.backwards = (1, False) if self.widest == self.w else (0, direction == "rtl")
-        self.length = (self.w / self.widest, self.h / (self.widest / ASPECT))[self.axis]        # in views
+        self.length = (self.w / self.widest, self.h / (self.widest / self.aspect))[self.axis]        # in views
         self.far = self.length > LONG and note.camera == "auto" and not (note.look or self.heads or self.lead or note.impact)
         self.strikes = bool(note.impact) and any(figure.motion == "strike" and name in self.loose for name, figure in self.people)
 
@@ -114,15 +116,22 @@ class Panel:
 
     def fit(self, x: float, y: float, w: float) -> tuple[float, float, float]:
         w = min(self.widest, max(self.narrowest, w))
-        return min(max(x, w / 2), self.w - w / 2), min(max(y, w / ASPECT / 2), self.h - w / ASPECT / 2), w
+        return min(max(x, w / 2), self.w - w / 2), min(max(y, w / self.aspect / 2), self.h - w / self.aspect / 2), w
+
+    def _head(self, figure) -> float:
+        """From the middle of the head to the neck, in pixels."""
+        box = self.place.box(figure.box)
+        return math.dist(self.place.point(*figure.head), self.place.point(*figure.neck)) if figure.neck else 0.17 * (box[3] - box[1])
 
     def face(self, who: str, close: bool) -> tuple | None:
         """The head and shoulders of a person, or from the waist up."""
         for name, figure in self.people:
             if figure.who == who and figure.head:
                 head = self.place.point(*figure.head)
-                box = self.place.box(figure.box)
-                size = math.dist(head, self.place.point(*figure.neck)) if figure.neck else 0.17 * (box[3] - box[1])
+                size = self._head(figure)
+                if self.tall:                           # the face in the upper half, because the words are below
+                    w = min(self.widest, max(self.narrowest, (4.4 if close else 6.2) * size))
+                    return self.fit(head[0], head[1] + 0.2 * w, w)
                 w = min(self.widest, max(self.narrowest, (7 if close else 11) * size))
                 return self.fit(head[0], head[1] + (0.03 if close else 0.08) * w, w * (1 if close else 1.05))
         return None
@@ -234,12 +243,33 @@ class Panel:
         for key in keys:
             x, y, w = view = key["x"], key["y"], key["w"]
             if not held or key["t"] >= start:
-                w = min(self.widest, max(w, 1.08 * (x1 - x0), 1.08 * ASPECT * (y1 - y0)))
+                w = min(self.widest, max(w, 1.08 * (x1 - x0), 1.08 * self.aspect * (y1 - y0)))
                 x = min(max(x, x1 + 0.03 * w - w / 2), x0 - 0.03 * w + w / 2)
-                y = min(max(y, y1 + 0.03 * w - w / ASPECT / 2), y0 - 0.03 * w + w / ASPECT / 2)
+                y = min(max(y, y1 + 0.03 * w - w / self.aspect / 2), y0 - 0.03 * w + w / self.aspect / 2)
                 view = self.fit(x, y, w)
             stops.append((key["t"], view, key["ease"]))
         return keys if before and not _differ(before, stops[0][1]) else _keys(*stops)
+
+    def _cut(self, view: tuple, air: float = 1.0) -> bool:
+        """True when a side of the view goes through a face."""
+        x, y, w = view
+        return any(y - w / self.aspect / 2 < b + r and b - r < y + w / self.aspect / 2 and min(abs(x - w / 2 - a), abs(x + w / 2 - a)) < air * r for a, b, r in self.faces)
+
+    def with_faces(self, keys: list[dict], before: tuple | None, speakers: list[str]) -> list[dict]:
+        """A tall view shows a narrow part of the drawing. It goes a little aside, or takes in more or less, until every face is whole or not there."""
+        if not self.tall or not self.faces:
+            return keys
+        stops = []
+        for number, key in enumerate(keys):
+            view = (key["x"], key["y"], key["w"])
+            if self._cut(view):
+                main = [self.heads[who] for who in speakers if who in self.heads] or [min(self.faces, key=lambda face: abs(face[0] - view[0]))]
+                others = [self.fit(view[0] + 0.015 * step * view[2], view[1], size * view[2]) for size in (1, 1.12, 1.25, 1.4, 1.6, 2, 0.9, 0.8, 0.7) for step in range(-50, 51)]
+                fits = [v for v in others if all(abs(face[0] - v[0]) < v[2] / 2 for face in main) and (number or not before or _differ(before, v))]
+                good = [v for v in fits if not self._cut(v)] or [v for v in fits if not self._cut(v, 0.89)]
+                view = min(good, key=lambda v: abs(v[0] - view[0]) + 0.8 * abs(v[2] - view[2]), default=view)
+            stops.append((key["t"], view, key["ease"]))
+        return _keys(*stops)
 
     def _closer(self, view: tuple, part: float) -> tuple:
         """A slow move in, or out where the view cannot get any closer."""
@@ -263,7 +293,7 @@ class Panel:
 
         def at(part: float) -> tuple:
             part = 1 - part if self.backwards else part
-            half = (w / 2, w / ASPECT / 2)[self.axis]
+            half = (w / 2, w / self.aspect / 2)[self.axis]
             place = half + part * ((self.w, self.h)[self.axis] - 2 * half)
             return self.fit(*((self.w / 2, place) if self.axis else (place, self.h / 2)), w)
         return _keys((0, at(number / count)), (seconds, at((number + 1) / count)))
@@ -380,7 +410,7 @@ def _made(panel: Panel, scene: dict, fade: bool) -> list[dict]:
         views = [(key["x"], key["y"], key["w"]) for key in keys]
         if before and not _differ(before, views[0]):    # a move that was asked for begins where the shot before ended
             keys = _keys((0, panel._other(views[0], before)), *((key["t"], view, key["ease"]) for key, view in zip(keys[1:], views[1:])))
-        keys = panel.with_words(keys, words, before, draft.kind in ("action", "impact"))
+        keys = panel.with_words(panel.with_faces(keys, before, [item.speaker for item in draft.items]), words, before, draft.kind in ("action", "impact"))
         before = (keys[-1]["x"], keys[-1]["y"], keys[-1]["w"])
         said = [motions.Said("" if item.inner else item.speaker, t, item.seconds + item.since, item.mouth, item.emotion) for item, t in lines]
         shot_seed = 10 * panel.number + number + 1
@@ -441,7 +471,7 @@ def run(project) -> None:
 
 def validate(plan: list[Planned], project) -> list[str]:
     """What is wrong with a plan, with the shot and the field. An empty list is a good plan."""
-    problems, voices = [], {voice["id"]: voice["seconds"] for voice in project.read("voice")["lines"]}
+    problems, voices, aspect = [], {voice["id"]: voice["seconds"] for voice in project.read("voice")["lines"]}, screen.of(project).aspect
     script = stages.effective(project, "script")
     started = [line.id for shot in plan for line in shot.lines if line.at >= 0]
     problems += [f"line {line['id']} is in {started.count(line['id'])} shots" for line in script["lines"] if not line["cut"] and started.count(line["id"]) != 1]
@@ -453,7 +483,7 @@ def validate(plan: list[Planned], project) -> list[str]:
         problems += [f"{shot.id}: seconds is {shot.seconds:.2f}, but line {id} ends at {end:.2f}" for _, end, id in lines if end > shot.seconds + 0.02 and id not in goes_on]
         problems += [f"{shot.id}: lines {a[2]} and {b[2]} are spoken at the same time" for a, b in zip(lines, lines[1:]) if b[0] < a[1] - 0.02]
         for key in shot.camera:
-            if not (key.w / 2 - 2 <= key.x <= shot.art_size[0] - key.w / 2 + 2 and key.w / ASPECT / 2 - 2 <= key.y <= shot.art_size[1] - key.w / ASPECT / 2 + 2):
+            if not (key.w / 2 - 2 <= key.x <= shot.art_size[0] - key.w / 2 + 2 and key.w / aspect / 2 - 2 <= key.y <= shot.art_size[1] - key.w / aspect / 2 + 2):
                 problems.append(f"{shot.id}: camera looks past the picture at {key.t} s")
         if after and shot.panels == after.panels and not _differ(*((key.x, key.y, key.w) for key in (shot.camera[-1], after.camera[0]))):
             problems.append(f"{after.id}: camera shows almost the same as the shot before")
@@ -468,4 +498,4 @@ def check(project) -> list[str]:
     return validate([Planned(**shot) for shot in stages.effective(project, "shots")["shots"]], project)
 
 
-STAGE = Stage("shots", 6, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)
+STAGE = Stage("shots", 6, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check, settings=("aspect",))

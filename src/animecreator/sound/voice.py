@@ -15,6 +15,8 @@ from animecreator.stages import Stage
 PYTHON = ROOT / "tools/voice/Scripts/python.exe"
 RATE, STEP = 48000, 1 / 12                              # a mouth has a new drawing on every second frame
 MANNER = {"shout": 1.04, "angry": 1.04, "surprised": 1.03, "afraid": 1.05, "happy": 1.02, "teasing": 0.98, "sad": 0.93, "tired": 0.9, "whisper": 0.92}
+TONE = {"shout": (1.03, 2.0), "angry": (0.98, 1.5), "surprised": (1.04, 0.5), "afraid": (1.03, -0.5), "happy": (1.02, 0.0), "teasing": (1.02, 0.0),
+        "sad": (0.97, -1.5), "tired": (0.97, -2.0), "whisper": (1.0, -3.5)}                 # pitch and decibels. A little is a feeling, much is another person
 
 
 @dataclass(frozen=True)
@@ -45,14 +47,16 @@ def speak(lines: list[english.SpokenLine], folder: Path) -> list[VoiceFile]:
     todo, names = {}, {}
     for line in lines:
         speed = round(line.speed * MANNER.get(line.emotion, 1.0), 3)
-        names[line.id] = key = files.digest("voice 1", line.say, line.voice, speed, line.pitch)
+        higher, louder = TONE.get(line.emotion, (1.0, 0.0))
+        pitch = round(line.pitch * higher, 3)
+        names[line.id] = key = files.digest("voice 1", line.say, line.voice, speed, pitch, *([louder] if louder else []))
         if not (folder / f"{key}.wav").exists():
-            todo[key] = {"say": line.say, "voice": line.voice, "speed": speed, "out": str(folder / f"{key}.raw.wav"), "pitch": line.pitch}
+            todo[key] = {"say": line.say, "voice": line.voice, "speed": speed, "out": str(folder / f"{key}.raw.wav"), "pitch": pitch, "louder": louder}
     if todo:
         folder.mkdir(parents=True, exist_ok=True)
         _run_engine([job for job in todo.values() if not Path(job["out"]).exists()])
         for key, job in todo.items():
-            _finish(Path(job["out"]), folder / f"{key}.wav", job["pitch"])
+            _finish(Path(job["out"]), folder / f"{key}.wav", job["pitch"], job["louder"])
     return [_about(line.id, folder / f"{names[line.id]}.wav") for line in lines]
 
 
@@ -79,8 +83,8 @@ def _run_engine(lines: list[dict]) -> None:
         raise AppError("voice_failed", f"{len(missing)} lines could not be spoken, the first is '{missing[0] if missing else ''}': {last}.", "Run the command again.", retry=True)
 
 
-def _finish(raw: Path, wav: Path, pitch: float) -> None:
-    """Cut off silence, change the pitch without changing the length, and bring every line to the same loudness."""
+def _finish(raw: Path, wav: Path, pitch: float, louder: float = 0.0) -> None:
+    """Cut off silence, change the pitch without changing the length, and bring every line to the same loudness, or as much louder as its feeling wants."""
     sound, rate = read(raw)
     loud = np.flatnonzero(np.abs(sound) > 0.012)
     if not len(loud):
@@ -92,7 +96,7 @@ def _finish(raw: Path, wav: Path, pitch: float) -> None:
     subprocess.run([str(BIN / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(cut), "-af", f"highpass=f=70,aresample={RATE}{change}", "-ar", str(RATE), "-ac", "1", str(fresh)], check=True)
     sound = read(fresh)[0]
     level = _levels(sound, 0.02)
-    sound = sound * 0.1 / np.sqrt(np.mean(level[level > 0.15 * level.max()] ** 2))
+    sound = sound * 0.1 * 10 ** (louder / 20) / np.sqrt(np.mean(level[level > 0.15 * level.max()] ** 2))
     fade = min(len(sound), RATE // 200)
     sound[-fade:] *= np.linspace(1, 0, fade)
     write(fresh, np.tanh(sound / 0.8) * 0.8)            # only the highest peaks are touched
@@ -156,4 +160,4 @@ def run(project) -> None:
             old.unlink()
 
 
-STAGE = Stage("voice", 3, inputs=("script.json", "cast.json", "glossary.json"), outputs=("voice.json", "audio/voice"), run=run, check=lambda project: [])
+STAGE = Stage("voice", 4, inputs=("script.json", "cast.json", "glossary.json"), outputs=("voice.json", "audio/voice"), run=run, check=lambda project: [])

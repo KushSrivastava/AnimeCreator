@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from animecreator import contact, edit, files, images, listen, stages, timeline
+from animecreator import contact, edit, files, images, listen, screen, stages, timeline
 from animecreator.animate import clips
 from animecreator.animate import stage as animate
 from animecreator.art import canvas, layers
@@ -65,7 +65,7 @@ def _during(times: timeline.Times, start: float, end: float) -> list[str]:
 
 def _format(project, seen) -> Finding:
     times, found = timeline.of(project), clips.look(seen["film"])
-    size, problems = (1280, 720) if animate.is_draft(project) else (1920, 1080), []
+    size, problems = screen.size(project), []
     if (found.get("width"), found.get("height"), found.get("fps")) != (*size, float(FPS)):
         problems.append(f"the film is {found.get('width')}x{found.get('height')} at {found.get('fps')}, not {size[0]}x{size[1]} at {FPS}")
     off = abs(found.get("frames", 0) - times.frames) / times.frames
@@ -154,7 +154,7 @@ def _subtitles(project, seen) -> Finding:
         offs.append(abs(found[first][0] - (near + begins[0]) / 100))
         if offs[-1] > LATE:
             problems.append(f"line {line['id']}: its subtitle is {offs[-1] * 1000:.0f} ms away from the voice")
-    problems += [f"the subtitle '{text[:30]}' has more than two lines of {edit.WIDE} letters" for _, _, text in found if len(text.split("\n")) > 2 or max(map(len, text.split("\n"))) > edit.WIDE]
+    problems += [f"the subtitle '{text[:30]}' has more than two lines of {screen.of(project).letters} letters" for _, _, text in found if len(text.split("\n")) > 2 or max(map(len, text.split("\n"))) > screen.of(project).letters]
     if at < len(found):
         problems.append(f"{len(found) - at} subtitles belong to no line")
     return Finding("subtitles", "failed" if problems else "ok", problems, {"subtitles": len(found), "largest_offset_ms": round(1000 * max(offs, default=0))})
@@ -162,34 +162,19 @@ def _subtitles(project, seen) -> Finding:
 
 # ---- the art
 
-def together(folder: Path) -> tuple[np.ndarray, np.ndarray]:
-    """All layers of a panel as they lie before anything moves, and where the edges of the loose ones are."""
-    art = layers.load(folder)
-    whole, edge = images.read(art.layers[0].png).astype(np.float32), np.zeros((art.height, art.width), bool)
-    for layer in art.layers[1:]:
-        if layer.role == "cast":
-            x0, y0, x1, y1 = (int(v) for v in layer.box)
-            picture = images.read(layer.png, cv2.IMREAD_UNCHANGED).astype(np.float32)
-            part = picture[..., 3:] / 255
-            whole[y0:y1, x0:x1] = picture[..., :3] * part + whole[y0:y1, x0:x1] * (1 - part)
-            solid = (part[..., 0] > 0.5).astype(np.uint8)
-            edge[y0:y1, x0:x1] |= (cv2.dilate(solid, images.disc(3)) - cv2.erode(solid, images.disc(3), borderValue=1)) > 0
-    return whole, edge
-
-
 def _panels(project):
     """(panel, note, its place, the drawing on the page, the layers put together, edges, what may have changed)"""
     read, notes = stages.effective(project, "read"), {note["id"]: PanelNote(**note) for note in stages.effective(project, "reading")["panels"]}
     pages, used = {page["id"]: page for page in read["pages"]}, {panel for shot in timeline.of(project).shots for panel in shot.panels}
     for panel in read["panels"]:
         if panel["id"] in used:
-            place, folder = canvas.of(panel, notes[panel["id"]]), project.folder / "art" / panel["id"]
+            place, folder = canvas.of(panel, notes[panel["id"]], screen.of(project).aspect), project.folder / "art" / panel["id"]
             x0, y0, x1, y1 = place.crop
             source = images.read(project.folder / pages[panel["page"]]["file"])[y0:y1, x0:x1]
             left, top, right, bottom = place.pad
             if place.scale < 1:
                 source = cv2.resize(source, (place.width - left - right, place.height - top - bottom), interpolation=cv2.INTER_AREA)
-            whole, edge = together(folder)
+            whole, edge = layers.together(folder)
             inside = (slice(top, top + source.shape[0]), slice(left, left + source.shape[1]))
             yield panel, notes[panel["id"]], place, source.astype(np.float32), whole[inside], edge[inside], images.read(folder / "changed.png", cv2.IMREAD_GRAYSCALE)[inside] > 0
 
@@ -278,6 +263,7 @@ def _notes(project, seen) -> list[str]:
     made = animate.made(project)
     notes = [*read.told(project), *project.read("reading").get("problems", []), *lines_.told(project), *art.told(project)]
     notes += [f"shot {id} was planned for tier {made[id]['planned']} and made in tier {made[id]['tier']}: {made[id]['why']}" for id in animate.dropped(project)]
+    notes += [f"shot {id} failed the check before and was repaired ({', '.join(kept['tries'])})" for id, kept in animate.retakes(project).items() if id in made]
     notes += [f"shot {shot.number} ({shot.id}) is a scene of its own, {shot.template}. It does not show the comic's drawing, and the art check says nothing about it."
               for shot in animate.planned(project) if shot.template.endswith(".py")]
     if "listened" in seen:
@@ -295,4 +281,4 @@ def check(project) -> list[str] | None:
 
 
 STAGE = Stage("check", 3, inputs=("edit.json", "out/<film>.mp4", "audio/voices.wav", "mix.json", "shots.yaml", "art", "script.json", "voice.json", "read.json", "reading.json"), outputs=("out/report.json", "out/contact.jpg"),
-              run=run, check=check, settings=("draft",))
+              run=run, check=check, settings=("draft", "aspect"))

@@ -6,7 +6,7 @@ from animecreator.schema import PanelNote
 ASPECT = 16 / 9
 LONGEST = 2600                                          # pixels. More only looks rough when it is shown at 1920
 FRAME = 0.0018                                          # of the panel's longer side: its drawn frame line stays out
-ROOM, MOST = 1500, 0.12                                 # the camera wants to see this many pixels across; a side grows by this part at most
+ROOM, MOST, MOST_TALL = 1500, 0.12, 0.25                # the longer side of the view wants this many pixels; a side of the picture grows by this part at most, and by more for a tall film
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class Canvas:
         return [max(0, int(a)), max(0, int(b)), min(self.width, round(c)), min(self.height, round(d))]
 
 
-def of(panel: dict, note: PanelNote) -> Canvas:
+def of(panel: dict, note: PanelNote, aspect: float = ASPECT) -> Canvas:
     x0, y0, x1, y1 = panel["bbox"]
     if note.crop:
         a, b, c, d = (min(1000, max(0, v)) for v in note.crop)
@@ -52,10 +52,11 @@ def of(panel: dict, note: PanelNote) -> Canvas:
     scale = min(1.0, LONGEST / max(x1 - x0, y1 - y0))
     wide, high = round((x1 - x0) * scale), round((y1 - y0) * scale)
     pad = (0, 0, 0, 0)
-    if wide / high > ASPECT and high * ASPECT < ROOM:
-        more = int(min((ROOM / ASPECT - high) / 2, (wide / ASPECT - high) / 2, MOST * high))
+    room = ROOM * min(1.0, aspect)
+    if wide / high > aspect and high * aspect < room:
+        more = int(min((room / aspect - high) / 2, (wide / aspect - high) / 2, (MOST if aspect > 1 else MOST_TALL) * high))
         pad = (0, more, 0, more)
-    elif wide / high <= ASPECT and wide < ROOM:
-        more = int(min((ROOM - wide) / 2, max(0, (high * ASPECT - wide) / 2), MOST * wide))
+    elif wide / high <= aspect and wide < room:
+        more = int(min((room - wide) / 2, max(0, (high * aspect - wide) / 2), MOST * wide))
         pad = (more, 0, more, 0)
     return Canvas((x0, y0, x1, y1), scale, pad, tuple(panel["bbox"]))

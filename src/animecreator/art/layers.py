@@ -54,7 +54,7 @@ def names(figures: list) -> list[tuple]:
 def build(job: dict, paint, find) -> None:
     """Lettering out, more room, figures loose, and the background behind them painted. Then `layers.json`, and `about.json` with what was done."""
     note, panel, folder = PanelNote(**job["note"]), job["panel"], Path(job["out"])
-    place = canvas.of(panel, note)
+    place = canvas.of(panel, note, job.get("aspect", canvas.ASPECT))
     x0, y0, x1, y1 = place.crop
     page = images.read(Path(job["page"]))
     source = page[y0:y1, x0:x1]
@@ -253,3 +253,18 @@ def _fire(plate: np.ndarray, out: Path) -> None:
     b, _, r = (plate[..., i].astype(np.float32) for i in range(3))
     hot = images.soft(120, 200, r) * images.soft(20, 90, np.maximum(r - b, (b > 200) * (r > 235) * 90.0))
     images.write(out, (cv2.GaussianBlur(hot, (0, 0), 14) * 255).astype(np.uint8))
+
+
+def together(folder: Path) -> tuple[np.ndarray, np.ndarray]:
+    """All layers of a panel as they lie before anything moves, and where the edges of the loose ones are."""
+    art = load(folder)
+    whole, edge = images.read(art.layers[0].png).astype(np.float32), np.zeros((art.height, art.width), bool)
+    for layer in art.layers[1:]:
+        if layer.role == "cast":
+            x0, y0, x1, y1 = (int(v) for v in layer.box)
+            picture = images.read(layer.png, cv2.IMREAD_UNCHANGED).astype(np.float32)
+            part = picture[..., 3:] / 255
+            whole[y0:y1, x0:x1] = picture[..., :3] * part + whole[y0:y1, x0:x1] * (1 - part)
+            solid = (part[..., 0] > 0.5).astype(np.uint8)
+            edge[y0:y1, x0:x1] |= (cv2.dilate(solid, images.disc(3)) - cv2.erode(solid, images.disc(3), borderValue=1)) > 0
+    return whole, edge

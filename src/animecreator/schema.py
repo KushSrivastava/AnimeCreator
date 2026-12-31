@@ -113,9 +113,10 @@ class Settings(Strict):
     credit: str = ""
     direction: Literal["auto", "rtl", "ltr", "strip"]
     source_lang: Literal["auto", "ja", "ko", "zh", "en"]
-    aspect: Literal["16:9"]
+    aspect: Literal["16:9", "9:16"]
     subtitles: Literal["burn", "soft"]
     share_pages: bool
+    kaggle: bool = False                                # shots of tier A may come from a video model on Kaggle
     reader: Literal["handoff", "none", "gemini", "openrouter", "ollama"]
     narrator: str = Field(pattern=ENGLISH_VOICE)
     voices: dict[str, Annotated[str, Field(pattern=ENGLISH_VOICE)]] = {}        # speaker id -> a voice that a person chose
@@ -148,7 +149,7 @@ class TextItem(Strict):
     panel: str
     bbox: tuple[int, int, int, int]
     kind: Literal["speech", "thought", "narration", "sfx", "sign"]
-    order: int
+    order: float                                        # a person puts something between 3 and 4 with 3.5
     source_text: str
     source_lang: Literal["ja", "ko", "zh", "en"]
     confidence: float

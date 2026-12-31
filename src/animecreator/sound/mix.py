@@ -16,6 +16,8 @@ from animecreator.sound.voice import RATE, read
 from animecreator.stages import Stage
 
 LOUD, CEILING = -14.0, -1.5                             # LUFS, and the highest peak in dBTP that the limiter lets through
+HIGHEST = -1.1                                         # dBTP in the film itself. The rule is "below -1"
+COMPRESSED = ("-c:a", "aac", "-b:a", "256k")          # the sound of the film
 DUCK = 10.0                                             # dB that music and ambience go down while someone speaks
 SPOKEN = {"shout": 2.0, "tired": -1.5, "whisper": -4.0}
 MUSIC = {"calm": "calm", "happy": "hopeful", "funny": "hopeful", "tense": "tense", "action": "action", "sad": "wistful", "eerie": "eerie"}
@@ -144,16 +146,21 @@ def loudness(path: Path) -> tuple[float, float]:
 
 
 def _master(raw: Path, out: Path) -> tuple[float, float]:
-    """Bring the whole film to its loudness. The limiter takes a little away, so this needs two or three rounds."""
-    gain = LOUD - loudness(raw)[0]
-    fresh = out.with_name(f"{out.stem}.new.wav")
-    for _ in range(4):
-        _ffmpeg("-y", "-i", raw, "-af", f"volume={gain:.2f}dB,aresample=192000,alimiter=limit={_db(CEILING):.4f}:attack=4:release=80:level=disabled,aresample={RATE}",
+    """Bring the whole film to its loudness. The limiter takes a little away, so this needs two or three rounds.
+
+    The film holds compressed sound, whose peaks are a little higher than those of the file it is made from. So the compressed one is measured.
+    """
+    gain, ceiling = LOUD - loudness(raw)[0], CEILING
+    fresh, small = out.with_name(f"{out.stem}.new.wav"), out.with_name(f"{out.stem}.new.m4a")
+    for _ in range(6):
+        _ffmpeg("-y", "-i", raw, "-af", f"volume={gain:.2f}dB,aresample=192000,alimiter=limit={_db(ceiling):.4f}:attack=4:release=80:level=disabled,aresample={RATE}",
                 "-ar", RATE, "-c:a", "pcm_s16le", fresh)
-        lufs, peak = loudness(fresh)
-        if abs(lufs - LOUD) < 0.3:
+        _ffmpeg("-y", "-i", fresh, *COMPRESSED, small)
+        lufs, peak = loudness(small)
+        if abs(lufs - LOUD) < 0.3 and peak < HIGHEST:
             break
-        gain += LOUD - lufs
+        gain, ceiling = gain + LOUD - lufs, ceiling - max(0.0, peak - HIGHEST + 0.1)
+    small.unlink()
     files.replace(fresh, out)
     return lufs, peak
 
@@ -238,5 +245,5 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("sound", 1, inputs=("shots.yaml", "voice.json", "audio/voice", "script.json", "read.json", "reading.json"), outputs=("audio/mix.wav", "audio/voices.wav", "mix.json"),
+STAGE = Stage("sound", 2, inputs=("shots.yaml", "voice.json", "audio/voice", "script.json", "read.json", "reading.json"), outputs=("audio/mix.wav", "audio/voices.wav", "mix.json"),
               run=run, check=check, settings=("end_card", "music"))

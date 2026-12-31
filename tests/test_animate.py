@@ -42,7 +42,7 @@ def renderers(monkeypatch, tmp_path_factory):
         images.write(out / "00001.png", np.zeros((8, 8, 3), np.uint8))
         return result
 
-    def simple(shot, art, out, draft=False):
+    def simple(shot, art, out, draft=False, form=None):
         seen.calls.append(("C", shot.id))
         out.write_bytes(ready.read_bytes())
         return result
