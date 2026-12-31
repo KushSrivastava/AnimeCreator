@@ -164,6 +164,15 @@ def test_a_reader_can_correct_where_lettering_is(tmp_path):
     assert area["text"] == [150, 90, 550, 200] and area["lines"] == [] and area["bubble"] is None
 
 
+def test_words_on_a_screen_can_be_spoken_and_stay(tmp_path):
+    from animecreator.art import stage
+    images.write(tmp_path / "pages/01.png", scene())
+    text = {"panel": "n_1", "bbox": [200, 110, 300, 140], "lines": [], "bubble": None, "kind": "speech"}
+    files.write_json(tmp_path / "read.json", {"pages": [{"id": "p_1", "file": "pages/01.png"}], "panels": [{"id": "n_1", "page": "p_1", "bbox": [100, 100, 600, 300]}], "texts": [{"id": "t_1", **text}, {"id": "t_2", **text}]})
+    files.write_json(tmp_path / "reading.json", {"panels": [{"id": "n_1"}], "texts": [{"id": "t_1", "kind": "speech", "keep": True}, {"id": "t_2", "kind": "speech"}]})
+    assert [area["id"] for area in stage.panel_jobs(SimpleNamespace(folder=tmp_path))[0]["areas"]] == ["t_2"]
+
+
 # ---- more room around a picture
 
 @pytest.mark.parametrize("size", [(900, 300), (300, 900)])

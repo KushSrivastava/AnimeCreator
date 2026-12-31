@@ -131,3 +131,14 @@ def test_what_a_reader_has_looked_at_is_not_doubted_again(make):
     project = make([text("t_1", "n_0", 0, "Hxllo", sure=False), text("t_2", "n_1", 1, "Bakery", "sign", sure=False)],
                    {"cast": PEOPLE, "texts": [{"id": "t_1", "kind": "speech", "speaker": "ann", "english": "Hello"}, {"id": "t_2", "kind": "sign"}]})
     assert both(project).status == "done" and project.read("script")["problems"] == []
+
+
+def test_a_text_without_its_panel_is_named(make):
+    """A person took a panel out and forgot what is said in it."""
+    project = make([text("t_1", "n_0", 0, "Hi Bo!"), text("t_2", "n_1", 1, "Hello.")], reader="none")
+    files.write_json(project.folder / "edits/read.json", {"panels": {"n_1": None}})
+    failed = stages.run(project, "cast")
+    assert failed.status == "failed" and "t_2" in failed.error["message"] and "read.json" in failed.error["next_step"]
+    files.write_json(project.folder / "edits/read.json", {"panels": {"n_1": None}, "texts": {"t_2": {"panel": "n_0"}}})
+    assert both(project).status == "done"
+    assert [line["beat"] for line in project.read("script")["lines"]] == ["b_n_0", "b_n_0"]

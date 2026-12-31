@@ -261,6 +261,7 @@ class TextNote(Strict):
     english: str = ""                                   # needed for other languages. Empty: the lettering is right as it was read
     emotion: Emotion = "neutral"
     box: Area | None = None                             # where the lettering is, if the box in the list does not hold all of it
+    keep: bool = False                                  # spoken, and it stays in the picture: a screen, a letter, a sign that is read aloud
 
 
 class Person(Strict):

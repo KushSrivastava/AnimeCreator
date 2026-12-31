@@ -81,7 +81,7 @@ def work(job: dict) -> dict:
 def panel_jobs(project) -> list[dict]:
     """One job for each panel, with a stamp of everything that its art depends on."""
     read, reading = stages.effective(project, "read"), stages.effective(project, "reading")
-    pages, notes, kinds = {p["id"]: p for p in read["pages"]}, {n["id"]: n for n in reading["panels"]}, {t["id"]: t["kind"] for t in reading["texts"]}
+    pages, notes, kinds = {p["id"]: p for p in read["pages"]}, {n["id"]: n for n in reading["panels"]}, {t["id"]: "sign" if t.get("keep") else t["kind"] for t in reading["texts"]}
     boxes = {t["id"]: t["box"] for t in reading["texts"] if t.get("box")}
     result, marks = [], {id: files.digest(project.folder / page["file"]) for id, page in pages.items()}
     for panel in read["panels"]:

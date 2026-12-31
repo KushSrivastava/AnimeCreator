@@ -233,7 +233,7 @@ def leftover(source: np.ndarray, whole: np.ndarray, box) -> float:
 
 
 def _lettering(project, seen) -> Finding:
-    read, kinds = stages.effective(project, "read")["texts"], {t["id"]: t["kind"] for t in stages.effective(project, "reading")["texts"]}
+    read, kinds = stages.effective(project, "read")["texts"], {t["id"]: "sign" if t.get("keep") else t["kind"] for t in stages.effective(project, "reading")["texts"]}
     problems, bad, most = [], [], 0.0
     for panel, _, place, source, whole, _, _ in _panels(project):
         for text in read:

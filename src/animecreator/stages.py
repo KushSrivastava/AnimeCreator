@@ -1,7 +1,7 @@
 """Runs the stages, skips what is unchanged and lays a person's corrections over the machine's results.
 
 A project is any object with `folder: Path` and `settings: dict`. Machine results are `<stage>.json`.
-Corrections are `edits/<stage>.json`: {"texts": {"t_12ab": {"text_en": "Run!"}}}. A stage never writes there.
+Corrections are `edits/<stage>.json`: {"texts": {"t_12ab": {"text_en": "Run!"}, "t_34cd": null}}. null takes something out. A stage never writes there.
 """
 import shutil
 import time
@@ -142,7 +142,7 @@ def effective(project, name: str) -> dict:
     """The machine's result with the person's corrections on top."""
     data = _result(project, name)
     for table, changes in _edits(project, name).items():
-        data[table] = [{**item, **changes.get(item["id"], {})} for item in data.get(table, [])]
+        data[table] = [{**item, **changes.get(item["id"], {})} for item in data.get(table, []) if changes.get(item["id"], {}) is not None]
     return data
 
 

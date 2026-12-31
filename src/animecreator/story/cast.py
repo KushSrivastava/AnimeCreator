@@ -125,6 +125,8 @@ def _voices(people: list[Person], count: Counter, settings: dict) -> dict[str, t
 
 def run(project) -> None:
     read, problems, reader_name = stages.effective(project, "read"), [], project.settings["reader"]
+    if lost := [text["id"] for text in read["texts"] if text["panel"] not in {panel["id"] for panel in read["panels"]}]:
+        raise AppError("panel_missing", f"{', '.join(lost)} belong to a panel that was taken out.", f"Give them another panel in {project.folder / 'edits' / 'read.json'}: {{\"texts\": {{\"{lost[0]}\": {{\"panel\": \"n_...\"}}}}}}.")
     reader, story = base.choose(project), Story()
     if reader:
         try:

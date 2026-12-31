@@ -14,6 +14,7 @@ from animecreator.errors import AppError
 from animecreator.stages import Stage
 
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff")
+LARGEST = 6000                                          # pixels of the long side of a scanned page. For a strip only a piece like a page counts
 LONG_SIDE = 3200                                        # pixels of a PDF page that is drawn and not scanned
 Image.MAX_IMAGE_PIXELS = 250_000_000
 
@@ -64,10 +65,11 @@ def _pdf(source: Path):
             pictures = [thing for thing in page.get_objects(max_depth=3) if thing.type == pypdfium2.raw.FPDF_PAGEOBJ_IMAGE]
             wide, high = page.get_size()
             scans = [thing.get_px_size() for thing in pictures if _covers(thing, wide, high)]
-            scale = max(scans)[0] / wide if scans else LONG_SIDE / max(wide, high)
+            side = min(max(wide, high), 2.4 * min(wide, high))
+            scale = max(scans)[0] / wide if scans else LONG_SIDE / side
             for thing in pictures:                      # a picture that breaks off is drawn half and no error is told, so it is looked at first
                 _check_scan(thing)
-            yield name, page.render(scale=min(scale, 6000 / max(wide, high))).to_pil().convert("RGB")
+            yield name, page.render(scale=min(scale, LARGEST / side)).to_pil().convert("RGB")
             page.close()
         except Exception as error:  # noqa: BLE001 - the library raises many kinds, and each one means: this page cannot be read
             yield name, error
@@ -130,5 +132,5 @@ def run(project) -> None:
     files.write_json(project.folder / "pages.json", {"layout": layout([(p["width"], p["height"]) for p in pages]), "pages": pages})
 
 
-STAGE = Stage("ingest", 1, inputs=(), outputs=("pages.json", "pages"), run=run, check=lambda project: [],
+STAGE = Stage("ingest", 2, inputs=(), outputs=("pages.json", "pages"), run=run, check=lambda project: [],
               settings=("source", "source_digest", "skip_pages"))

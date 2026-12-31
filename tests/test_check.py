@@ -225,8 +225,11 @@ def test_leftover_lettering_is_found(film, part):
         images.write(path, plate)
         found = result(film, "lettering")
         assert found.status == "failed" and "SWAMP" in found.problems[0]
+        files.write_json(film.folder / "edits/reading.json", {"texts": {"t_1": {"keep": True}}})
+        assert result(film, "lettering").status == "ok", "words on a screen are meant to stay"
     finally:
         path.write_bytes(good)
+        (film.folder / "edits/reading.json").unlink(missing_ok=True)
 
 
 def test_a_check_that_breaks_is_not_ok(film, monkeypatch):

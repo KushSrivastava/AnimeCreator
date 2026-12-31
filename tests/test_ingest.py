@@ -129,6 +129,13 @@ def test_strips_and_pages_are_told_apart():
     assert ingest.layout([shapes["ltr_grid"], shapes["spread"]]) == "page"
 
 
+def test_a_long_strip_in_a_pdf_keeps_its_own_size(tmp_path):
+    """The limit is for large scans. A strip is long because it holds many pictures, and shrunk it would only be blurred."""
+    Image.new("RGB", (850, 9000), "white").save(tmp_path / "strip.pdf")
+    page = files.read_json(ingested(tmp_path / "strip.pdf").folder / "pages.json")["pages"][0]
+    assert (page["width"], page["height"]) == (850, 9000)
+
+
 def test_the_same_source_is_the_same_project_and_others_never_share_a_folder(tmp_path, pictures):
     for place in ("a", "b"):
         (tmp_path / place / "chapter").mkdir(parents=True)

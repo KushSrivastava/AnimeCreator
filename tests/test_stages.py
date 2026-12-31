@@ -188,3 +188,9 @@ def test_new_code_of_a_stage_makes_it_run_again(project, monkeypatch, tmp_path):
     assert [stages.run(project, "draw").status for _ in range(2)] == ["done", "skipped"]
     code.write_text("two")
     assert stages.status(project)["draw"].status == "stale" and stages.run(project, "draw").status == "done"
+
+
+def test_a_correction_can_take_something_out(project, ran):
+    both(project)
+    files.write_json(project.folder / "edits/read.json", {"texts": {"t_hello": None, "t_world": {"text": "Moon"}}})
+    assert [text["text"] for text in stages.effective(project, "read")["texts"]] == ["Moon"]
