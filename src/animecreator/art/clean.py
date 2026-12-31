@@ -95,6 +95,38 @@ def _across(values: np.ndarray, known: np.ndarray, hole: np.ndarray) -> np.ndarr
     return cv2.merge([cv2.resize(channel, (wide, high), interpolation=cv2.INTER_LINEAR) for channel in cv2.split(skin)])
 
 
+def go_on(result: CleanResult, things: list[tuple]) -> CleanResult:
+    """Draw things on behind what was removed: (outline, width of its line, colour of the line), from far to near. Only removed parts change."""
+    picture, removed = result.image.astype(np.float32), (result.mask > 0).astype(np.uint8)
+    if not removed.any():
+        return result
+    inner = (cv2.distanceTransform(removed, cv2.DIST_L2, 5) / 5).clip(0, 1)
+    for outline, line, ink in things:
+        points = [np.round(np.array(outline, np.float32) * 16).astype(np.int32)]
+        body, edge = np.zeros(removed.shape, np.uint8), np.zeros(removed.shape, np.uint8)
+        if len(outline) > 2:
+            cv2.fillPoly(body, points, 255, cv2.LINE_AA, 4)
+        if line:
+            cv2.polylines(edge, points, True, 255, max(1, round(line)), cv2.LINE_AA, 4)
+        hidden = (body > 127) & (removed > 0)
+        if hidden.any():
+            x, y, w, h = cv2.boundingRect(hidden.astype(np.uint8))
+            x0, y0, x1, y1 = _inside((x, y, x + w, y + h), removed.shape, 30)
+            here = (slice(y0, y1), slice(x0, x1))
+            part, hole = result.image[here].astype(np.float32), hidden[here]
+            seen = (cv2.erode(body, images.disc(3))[here] > 250) & (removed[here] == 0) & (cv2.dilate(hole.astype(np.uint8), images.disc(24)) > 0)
+            light = part.max(axis=2)
+            if seen.any():
+                seen &= light > 0.6 * np.median(light[seen])                # without drawn lines and letters
+                tones = _across(_mean(part, seen, 3), seen, hole)
+                share = (cv2.GaussianBlur(body, (0, 0), 7) if not line else body)[here].astype(np.float32) / 255 * inner[here]
+                picture[here] += (tones - picture[here]) * share[..., None]
+        if line:
+            colour = np.array([int(ink[i:i + 2], 16) for i in (5, 3, 1)], np.float32)
+            picture += (colour - picture) * (edge / 255 * inner)[..., None]
+    return CleanResult(np.where(removed[..., None] > 0, picture.round().clip(0, 255), result.image).astype(np.uint8), result.mask)
+
+
 def _seen(box, shape) -> bool:
     x0, y0, x1, y1 = _inside(box, shape)
     return x1 > x0 and y1 > y0

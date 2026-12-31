@@ -35,6 +35,7 @@ class Cue:
     text: str                                           # one or two lines
     top: bool = False                                   # above, because a face is below
     told: bool = False                                  # the narrator speaks
+    boxed: bool = False                                 # on a dark strip, because there is lettering behind it
 
 
 def name(project) -> str:
@@ -77,7 +78,7 @@ def split(text: str) -> list[list[str]]:
 def cues(project) -> list[Cue]:
     times, voices = timeline.of(project), {line["id"]: line for line in project.read("voice")["lines"]}
     lines = {line["id"]: line for line in stages.effective(project, "script")["lines"]}
-    heads, result = _heads(project), []
+    heads, signs, result = _heads(project), _signs(project), []
     for id, at in times.lines():
         long, parts = voices[id]["seconds"], split(lines[id]["text_en"])
         sizes = np.cumsum([0] + [sum(map(len, part)) for part in parts]) / sum(sum(map(len, part)) for part in parts) * long
@@ -86,7 +87,9 @@ def cues(project) -> list[Cue]:
         starts = [0.0, *(min([p for p in pauses if abs(p - t) < 0.6] or [t], key=lambda p: abs(p - t)) for t in sizes[1:-1])]      # a new subtitle comes in a pause
         for number, part in enumerate(parts):
             end = starts[number + 1] if number + 1 < len(parts) else max(long + HOLD, LEAST)
-            result.append(Cue(id, at + starts[number], at + end, "\n".join(part), _covers(times, heads, at + (starts[number] + end) / 2), lines[id]["speaker"] == "narrator"))
+            top = _covers(times, heads, at + (starts[number] + end) / 2)
+            boxed = any(_on_words(times, signs, at + t, part, top) for t in np.linspace(starts[number], end, 5))
+            result.append(Cue(id, at + starts[number], at + end, "\n".join(part), top, lines[id]["speaker"] == "narrator", boxed))
     scenes = [*(times.starts[shot.id] / FPS for shot in times.shots if shot.transition == "fade"), times.seconds - times.card / FPS]
     return [Cue(**{**asdict(cue), "end": min([cue.end, *([after.start] if after else []), *(at for at in scenes if at > cue.start + LEAST / 2)])}) for cue, after in zip(result, [*result[1:], None])]
 
@@ -104,6 +107,29 @@ def _heads(project) -> dict[str, list[tuple]]:
                     size = math.dist(head, place.point(*figure.neck)) if figure.neck else 0.17 * (box[3] - box[1])
                     found.setdefault(raw["id"], []).append((*head, size))
     return found
+
+
+def _signs(project) -> dict[str, list[list]]:
+    """Where lettering stays in the art of each panel."""
+    read, reading, found = stages.effective(project, "read"), stages.effective(project, "reading"), {}
+    panels, notes = {panel["id"]: panel for panel in read["panels"]}, {note["id"]: note for note in reading["panels"]}
+    stay = {text["id"] for text in reading.get("texts", []) if text.get("keep") or text["kind"] == "sign"}
+    for text in read.get("texts", []):
+        if text["id"] in stay and text["panel"] in panels and text["panel"] in notes:
+            place, box = canvas.of(panels[text["panel"]], PanelNote(**notes[text["panel"]])), text["bbox"]
+            found.setdefault(text["panel"], []).append([*place.from_page(*box[:2]), *place.from_page(*box[2:])])
+    return found
+
+
+def _on_words(times: timeline.Times, signs: dict, t: float, rows: list[str], top: bool) -> bool:
+    """True when a subtitle would lie on lettering of the picture."""
+    shot = next((shot for shot in reversed(times.shots) if times.starts[shot.id] / FPS <= t), times.shots[0])
+    x, y, w = view(shot, t - times.starts[shot.id] / FPS)
+    wide, high, off = 27 * max(map(len, rows)) / 1920, 74 * len(rows) / 1080, 58 / 1080        # about the size of its letters
+    upper = off if top else 1 - off - high
+    left, right = x - wide / 2 * w, x + wide / 2 * w
+    above, below = (y + (v - 0.5) * w * 9 / 16 for v in (upper, upper + high))
+    return any(a < right and c > left and b < below and d > above for a, b, c, d in signs.get(shot.panels[0], []))
 
 
 def view(shot: Planned, t: float) -> tuple[float, float, float]:
@@ -134,12 +160,13 @@ def _srt(found: list[Cue]) -> str:
 def _ass(found: list[Cue]) -> str:
     def line(cue: Cue) -> str:
         text = cue.text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", r"\N")
-        return f"Dialogue: 0,{_clock(cue.start, '.')},{_clock(cue.end, '.')},{'Told' if cue.told else 'Said'},,0,0,0,,{{\\an{8 if cue.top else 2}}}{text}"
+        return f"Dialogue: 0,{_clock(cue.start, '.')},{_clock(cue.end, '.')},{'Told' if cue.told else 'Said'}{'Box' if cue.boxed else ''},,0,0,0,,{{\\an{8 if cue.top else 2}}}{text}"
     style = "Segoe UI Semibold,56,&H00FFFFFF,&H00FFFFFF,&H00181010,&H90000000,0,{},0,0,100,100,0.4,0,1,3.4,1.2,2,160,160,58,1"
+    strip = style.replace("&H90000000", "&H38181010").replace(",1,3.4,1.2,", ",4,2,14,")         # style 4 of libass: one dark field behind all rows
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1920", "PlayResY: 1080", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "YCbCr Matrix: TV.709", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
-        "Alignment, MarginL, MarginR, MarginV, Encoding", f"Style: Said,{style.format(0)}", f"Style: Told,{style.format(-1)}", "", "[Events]",
+        "Alignment, MarginL, MarginR, MarginV, Encoding", f"Style: Said,{style.format(0)}", f"Style: Told,{style.format(-1)}", f"Style: SaidBox,{strip.format(0)}", f"Style: ToldBox,{strip.format(-1)}", "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *map(line, found), ""])
 
 
@@ -262,5 +289,5 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("edit", 2, inputs=("shots.yaml", "clips", "audio/mix.wav", "script.json", "voice.json", "read.json", "reading.json"), outputs=("edit.json", "out/<film>.mp4", "out/<film>.srt"), run=run, check=check,
+STAGE = Stage("edit", 3, inputs=("shots.yaml", "clips", "audio/mix.wav", "script.json", "voice.json", "read.json", "reading.json"), outputs=("edit.json", "out/<film>.mp4", "out/<film>.srt"), run=run, check=check,
               settings=("draft", "end_card", "title", "credit", "rights", "subtitles"))

@@ -64,6 +64,7 @@ def build(job: dict, paint, find) -> None:
     areas = {area.get("id", str(number)): _area(area, place) for number, area in enumerate(job["areas"])}
     left, top = place.pad[:2]
     cleaned = clean.run(source, list(areas.values()), paint, [[(x - left, y - top) for x, y in (place.point(*p) for p in part)] for part in note.erase])
+    cleaned = clean.go_on(cleaned, [([(x - left, y - top) for x, y in (place.point(*p) for p in thing.outline)], place.size(thing.line, 0)[0], thing.ink) for thing in note.behind])
     picture = extend.by(cleaned.image, place.pad, paint).image
     size, about = picture.shape[:2], {"cut": {}, "soft": {}, "left_out": [], "mouths": {}, "lettering": round(float((cleaned.mask > 0).mean()), 4), "pad": place.pad}
 
@@ -103,7 +104,8 @@ def build(job: dict, paint, find) -> None:
     if cuts:
         hole = cv2.dilate((np.max([alpha for _, _, alpha in cuts], axis=0) > 0.02).astype(np.uint8) * 255, images.disc(ROOM))
         hole |= _islands(hole)
-        plate = clean.fill(picture, hole, paint).image
+        stay = cutout.shape(size, [[place.point(*p) for p in part] for figure in note.figures for part in figure.stays])
+        plate = _quiet(picture, clean.fill(picture, hole & ~stay, paint).image, stay)
     folder.mkdir(parents=True, exist_ok=True)
     images.write(folder / "plate.png", plate)
     images.write(folder / "changed.png", cv2.copyMakeBorder(cleaned.mask, place.pad[1], place.pad[3], left, place.pad[2], cv2.BORDER_CONSTANT, value=0))      # where lettering was
@@ -201,6 +203,13 @@ def _patch(size: tuple, box: list, seen: np.ndarray | None) -> np.ndarray:
 def _unmix(picture: np.ndarray, behind: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     a = alpha[..., None]
     return np.where(a > 0, (picture - (1 - a) * behind) / np.maximum(a, STEP / 2), picture).clip(0, 255).astype(np.float32)
+
+
+def _quiet(picture: np.ndarray, plate: np.ndarray, stay: np.ndarray) -> np.ndarray:
+    """The painted background, but still the drawing where both are almost the same. Else the figure would carry the small differences along as specks."""
+    different = cv2.GaussianBlur(cv2.absdiff(picture, plate).max(axis=2).astype(np.float32), (0, 0), 1.5)
+    share = np.where(stay > 0, 0, images.soft(5, 12, different))[..., None]
+    return (picture + (plate.astype(np.float32) - picture) * share).round().astype(np.uint8)
 
 
 def _islands(hole: np.ndarray) -> np.ndarray:

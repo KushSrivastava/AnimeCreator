@@ -99,6 +99,22 @@ def test_a_subtitle_does_not_cover_a_face(film):
     assert white[:180].sum() > 300 and white[540:].sum() == 0
 
 
+@pytest.mark.parametrize("box, dark", [([700, 900, 1200, 1060], True), ([100, 300, 1800, 600], False)])
+def test_a_subtitle_on_lettering_gets_a_dark_strip(film, box, dark):
+    """White words on the words of a board cannot be read. The long line of the second shot lies at the bottom or, because of the face, at the top."""
+    good = {name: (film.folder / f"{name}.json").read_bytes() for name in ("read", "reading")}
+    try:
+        read, reading = film.read("read"), film.read("reading")
+        files.write_json(film.folder / "read.json", {**read, "texts": [{"id": "t_1", "panel": "n_1", "kind": "sign", "bbox": box}]})
+        files.write_json(film.folder / "reading.json", {"panels": [{"id": "n_1"}], "texts": [{"id": "t_1", "kind": "sign"}]})
+        found = edit.cues(film)
+        assert found and all(cue.boxed == dark and not cue.top for cue in found)
+        assert ("SaidBox,,0" in edit._ass(found)) == dark
+    finally:
+        for name, data in good.items():
+            (film.folder / f"{name}.json").write_bytes(data)
+
+
 def test_the_credit_is_in_the_picture_and_in_the_text(film):
     text = film.film.with_suffix(".txt").read_text(encoding="utf-8")
     assert "Two Colours" in text and "Drawn by Somebody, CC BY 4.0" in text

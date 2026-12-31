@@ -10,7 +10,8 @@ from animecreator import files, images, jobs, models, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
-VERSION, LARGEST = 8, 900                               # pixels that the painting model sees at once
+VERSION, LOOSE = 8, 2                                   # raise the first when all pictures change, the second when only loose figures do
+LARGEST = 900                                           # pixels that the painting model sees at once
 MOST_CHANGED = 0.35                                     # of a panel. With larger balloons a person should know that much of the picture is painted
 
 
@@ -94,7 +95,9 @@ def panel_jobs(project) -> list[dict]:
                                                                                 x0 + box[2] * (x1 - x0) / 1000, y0 + box[3] * (y1 - y0) / 1000)]}
         job = {"id": panel["id"], "page": str(project.folder / pages[panel["page"]]["file"]), "panel": panel, "areas": areas, "note": notes[panel["id"]],
                "out": str(project.folder / "art" / panel["id"])}
-        drawn = {key: job["note"].get(key) for key in ("figures", "crop", "air", "erase")}
+        drawn = {key: job["note"].get(key) for key in ("figures", "crop", "air", "erase", "behind") if key != "behind" or job["note"].get(key)}
+        if any(figure.get("layer", "auto") != "soft" for figure in drawn["figures"] or []):
+            drawn["loose"] = LOOSE
         result.append({**job, "stamp": files.digest("art", VERSION, marks[panel["page"]], panel["bbox"], areas, drawn)})
     return result
 
@@ -132,4 +135,4 @@ def told(project) -> list[str]:
     return [f"In panel {id} lettering covered {part:.0%} of the drawing, so that much of it is painted." for id, part in found.items() if part > MOST_CHANGED]
 
 
-STAGE = Stage("art", VERSION, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)
+STAGE = Stage("art", 10 * VERSION + LOOSE, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)

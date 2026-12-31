@@ -145,6 +145,26 @@ def test_texture_is_still_painted_where_there_is_texture():
     assert np.abs(done.astype(int) - plain)[inside].mean() < 1.5, "what the model painted is kept"
 
 
+def test_a_reader_can_say_what_goes_on_behind_a_balloon(tmp_path):
+    """The edge of a board lies behind it. A painting model only smears there. The colours come from what can be seen of each thing."""
+    y, x = np.mgrid[0:900, 0:1600]
+    plain = np.dstack([200 + 0.01 * x, 215 + 0 * x, 225 - 0.01 * x])
+    board = y < 700 - 0.35 * x
+    plain[board] = np.dstack([90 + 0.02 * y, 120 + 0 * x, 160 + 0.01 * x])[board]
+    plain = plain.astype(np.uint8)
+    picture = plain.copy()
+    area = balloon(picture, (800, 420), (220, 110))
+    behind = [{"outline": [(300, 1000), (300, 600), (1000, 140), (1000, 1000)]}, {"outline": [(0, 778), (1000, 156), (1000, 0), (0, 0)], "line": 1, "ink": "#a0785a"}]
+    raw = {"id": "t", "text": area.text, "lines": area.lines, "bubble": area.bubble, "kind": "speech"}
+    away = {}
+    for name, note in (("without", PanelNote(id="n_1")), ("with", PanelNote(id="n_1", behind=behind))):
+        layers.build(job_of(tmp_path / name, picture, note, [raw], [0, 0, 1600, 900]), lambda part, mask: np.where(mask[..., None] > 0, 60, part).astype(np.uint8), None)
+        plate, mask = images.read(tmp_path / name / "n_1/plate.png").astype(int), images.read(tmp_path / name / "n_1/changed.png", cv2.IMREAD_GRAYSCALE) > 0
+        assert (plate[~mask] == picture[3:897, 3:1597][~mask]).all(), "only what was removed is painted"
+        away[name] = np.abs(plate - plain[3:897, 3:1597]).max(axis=2)[mask]
+    assert (away["with"] < 12).mean() > 0.95 > (away["without"] < 12).mean() + 0.2
+
+
 def job_of(tmp_path, page, note, areas, box):
     images.write(tmp_path / "page.png", page)
     return {"id": "n_1", "page": str(tmp_path / "page.png"), "out": str(tmp_path / "n_1"), "panel": {"bbox": box}, "areas": areas, "note": note.model_dump(mode="json")}
@@ -356,6 +376,32 @@ def test_small_strokes_beside_a_figure_go_with_it(tmp_path):
     art = build(tmp_path, picture, [note(motion="run")], lambda part, box: cv2.GaussianBlur(mask, (0, 0), 1)[box[1]:box[3], box[0]:box[2]])
     assert images.read(art.layers[0].png)[195:300, 660:676].max(axis=2).min() > 45, "no dark stroke in the background"
     assert np.abs(put_together(art) - picture).max() <= 2
+
+
+def test_a_loose_figure_carries_no_specks_of_the_sky(tmp_path):
+    """The painting is a shade off here and there. In a bright sky one shade became a visible speck, and it flew along with the figure."""
+    rng = np.random.default_rng(5)
+    picture = np.clip(np.full((562, 1000, 3), 250.0) + rng.normal(0, 1, (562, 1000, 1)), 0, 255).astype(np.uint8)
+    mask = person(picture)
+    art = build(tmp_path, picture, [note(motion="run")], lambda part, box: cv2.GaussianBlur(mask, (0, 0), 1)[box[1]:box[3], box[0]:box[2]])
+    x0, y0, x1, y1 = (int(v) for v in art.layers[1].box)
+    alpha = np.zeros(mask.shape)
+    alpha[y0:y1, x0:x1] = images.read(art.layers[1].png, cv2.IMREAD_UNCHANGED)[..., 3]
+    beside = cv2.dilate(mask, images.disc(6)) == 0
+    assert alpha[beside].max() <= 5, ((alpha > 5) & beside).sum()
+    assert np.abs(put_together(art) - picture).max() <= 5
+
+
+def test_a_thing_beside_a_figure_can_stay_where_it_is(tmp_path):
+    """The tip of a rock beside a leaping figure is no part of it."""
+    picture = scene(1000, 562)
+    mask = person(picture)
+    cv2.rectangle(picture, (662, 300), (676, 420), (30, 60, 110), -1)
+    rock = [(659, 525), (682, 525), (682, 760), (659, 760)]
+    art = build(tmp_path, picture, [note(motion="run", stays=[rock])], lambda part, box: cv2.GaussianBlur(mask, (0, 0), 1)[box[1]:box[3], box[0]:box[2]])
+    assert (images.read(art.layers[0].png)[302:418, 664:674] == picture[302:418, 664:674]).all()
+    x0, y0 = (int(v) for v in art.layers[1].box[:2])
+    assert images.read(art.layers[1].png, cv2.IMREAD_UNCHANGED)[302 - y0:418 - y0, 664 - x0:674 - x0, 3].max(initial=0) <= 2
 
 
 def test_no_island_of_the_old_picture_stays_in_the_painted_background(tmp_path):

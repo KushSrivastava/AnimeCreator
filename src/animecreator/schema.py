@@ -213,7 +213,8 @@ class Figure(Strict):
     depth: Literal["front", "near", "middle", "far"] = "middle"
     outline: list[list[Spot]] = []                      # drawn by hand where the automatic cut-out fails
     plus: list[list[Spot]] = []                         # parts that the automatic cut-out misses
-    minus: list[list[Spot]] = []                        # what does not belong to it
+    minus: list[list[Spot]] = []                        # what does not belong to it: the background that is seen between an arm and the body
+    stays: list[list[Spot]] = []                        # things close beside it that stay where they are when it moves
 
 
 class Light(Strict):
@@ -232,6 +233,13 @@ class Sound(Strict):
     gain: float = Field(0.0, ge=-30, le=12)
 
 
+class Behind(Strict):
+    """A thing that goes on behind a balloon. Its colours are taken from the part of it that can be seen, so the outline must hold some of that too."""
+    outline: list[Spot] = Field(min_length=2)           # two points are only a line
+    line: Per = 0                                       # how wide its drawn edge is. 0: a soft edge without a line
+    ink: str = Field("#1c1418", pattern="^#[0-9a-fA-F]{6}$")
+
+
 class PanelNote(Strict):
     """What a panel shows and does. Everything but the id may be left out."""
     id: str
@@ -246,6 +254,7 @@ class PanelNote(Strict):
     smoke: list[Spot] = []                              # where smoke or steam rises
     crop: Area | None = None                            # the picture itself, where the panel's box holds more than that
     erase: list[list[Spot]] = []                        # outlines of what goes together with the lettering, such as the ribbon of a caption
+    behind: list[Behind] = []                           # what was hidden by balloons, from far to near, where the painting model only smears
     bed: Bed | None = None                              # what is heard all the time in this place
     sounds: list[Sound] = []
     impact: Spot | None = None                          # where a blow lands

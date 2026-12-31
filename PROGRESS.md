@@ -13,10 +13,11 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 - Independent review of M1: 3 serious and 10 important findings and 2 smaller ones corrected with tests, together with 3 faults found on the way. The rest is listed under "Known limits".
 
 - Second comic, a strip that the user supplied (`projects/solo-leveling-0`, rights `personal-use`, private draft): `out/solo-leveling-0.mp4`, 28 shots (26 Blender, 2 simpler renderer), 38 lines, 1:32 minutes, 1080p, all checks pass (-14.1 LUFS, 3.3 % of the words heard differently, subtitles at most 29 ms off). For it the app learned: strips keep their size, a correction of `null` takes a panel out, `keep` leaves spoken words on a screen, lips stay closed for thoughts and narration, captions may lie outside their picture, and the camera never races. Clips of both renderers now fit into one film (they counted time differently, and pictures were lost), a shout such as "Hyaaah" is one sound, and the listening check no longer blames a gasp.
+- The faults that were left in that film (shots 2 to 4, 20 and 24) are corrected. A note can now say what goes on behind a balloon (`behind`) and what stays when a figure moves (`stays`). Loose figures carry no specks of the background, and a subtitle that lies on kept lettering gets a dark strip.
 
 ## Now
 
-- **The user watches `solo-leveling-0`.** All test groups pass (512 fast, 58 Blender, 8 models, 2 end to end).
+- **The user watches the corrected `solo-leveling-0`.** All test groups pass (517 fast, 58 Blender, 8 models, 2 end to end).
 - **M1 is complete and M2 has not begun.** Branch `m1-first-film`, not merged, not pushed.
 
 ## Next
@@ -26,6 +27,8 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 
 ## Known limits
 
+- Large balloons over detailed drawings still leave a plain, painted area. A reader's `behind` helps, but what the balloon hid is a guess.
+- The dark strip under a subtitle needs kept lettering that was found as text. A drawn title logo is not, so the last shot of `solo-leveling-0` has none.
 - Without a reader's notes figures do not move by themselves, and tall panels are only travelled from top to bottom.
 - Figures that cannot be cut out cleanly move as soft patches. Voices change their speed with the emotion, not their tone.
 - About 12 minutes of art and 14 minutes of rendering for these 16 panels on this laptop.
