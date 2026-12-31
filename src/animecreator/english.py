@@ -44,7 +44,7 @@ class SpokenLine:
 def approve(line: Line, glossary: list[Term], voice: str, speed: float = 1.0, pitch: float = 1.0) -> SpokenLine:
     if not re.fullmatch(ENGLISH_VOICE, voice):
         raise AppError("voice_not_english", f"'{voice}' is not an English voice.", "Choose one that starts with af_, am_, bf_ or bm_.")
-    say = speakable(line.text_en, glossary)
+    say = speakable(line.say or line.text_en, glossary)
     for text in (line.text_en, say):
         check(text)
     return SpokenLine(line.id, line.speaker, line.text_en, say, voice, line.emotion, speed, pitch, _PASS)

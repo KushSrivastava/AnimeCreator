@@ -66,3 +66,11 @@ def test_dots_before_a_line_are_not_spoken():
     assert english.speakable("... I give up.", []) == "I give up."
     assert english.speakable("…but Pepper, wait...", []) == "But Pepper, wait..."
     assert english.speakable("Hmm... For the Lightning Dragon...", []) == "Hmm... For the Lightning Dragon..."
+
+def test_a_person_can_correct_how_one_line_is_spoken():
+    """The subtitle stays as it is written, and the correction must be English too."""
+    line = Line(id="l_1", text_ids=["t_1"], beat="b", speaker="x", source_text="", source_lang="en", text_en="... It's a plant!", say="It's a plant")
+    spoken = english.approve(line, [], "bf_emma")
+    assert (spoken.text, spoken.say) == ("... It's a plant!", "It's a plant")
+    with pytest.raises(AppError):
+        english.approve(line.model_copy(update={"say": "ドン"}), [], "bf_emma")

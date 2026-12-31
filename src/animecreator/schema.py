@@ -306,6 +306,7 @@ class Line(Strict):
     source_text: str
     source_lang: str
     text_en: str
+    say: str = ""                                       # a person's correction for the voice only, the subtitle keeps text_en
     emotion: Emotion = "neutral"
     cut: bool = False                                   # a person left this line out
 
