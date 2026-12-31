@@ -15,6 +15,7 @@ from animecreator.sound import voice
 MODEL = ("listen", "listen_config", "listen_tokens", "listen_words")
 LONGEST = 28.0                                          # seconds. Whisper hears 30 at once
 SOUNDS = {"uh", "um", "ah", "oh", "hm", "hmm", "mm", "mmm", "huh", "er", "pff", "pfff", "pfft", "aah", "ooh", "hum"}      # no words, and written in many ways
+CRY = re.compile(r"[bdghkrwy]?a{2,}h*|[ghrwy]ah+")          # a gasp or a shout: nobody can spell it, and Whisper makes some word of it
 SAME_WORDS = {"okay": "ok"}
 NUMBERS = SAME_WORDS | dict(zip("0 1 2 3 4 5 6 7 8 9 10 11 12".split(), "zero one two three four five six seven eight nine ten eleven twelve".split()))
 
@@ -34,7 +35,7 @@ class ListenReport:
 
 def words(text: str) -> list[str]:
     plain = re.sub(r"[^a-z0-9\s]", " ", re.sub(r"['’]", "", text.lower()))
-    return [NUMBERS.get(word, word) for word in plain.split() if word not in SOUNDS]
+    return [NUMBERS.get(word, word) for word in plain.split() if word not in SOUNDS and not CRY.fullmatch(word)]
 
 
 def wrong(written: list[str], heard: list[str]) -> int:
@@ -45,6 +46,11 @@ def wrong(written: list[str], heard: list[str]) -> int:
         for j, other in enumerate(heard, 1):
             before, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, before + (word != other))
     return row[-1]
+
+
+def alike(written: list[str], heard: list[str]) -> float:
+    """How much two short lines sound the same: 0 to 1."""
+    return SequenceMatcher(None, "".join(written), "".join(heard)).ratio()
 
 
 def parts(lines: list[dict]) -> list[list[float]]:
@@ -80,7 +86,7 @@ def judge(lines: list[dict], heard: list[dict], again: list[dict] = (), silent: 
     for line in lines:
         written, best = words(line["say"]), said[line["id"]]
         language, other, sure = second.get(line["id"], ("en", None, 0))
-        if other is not None and language == "en" and wrong(written, "".join(other) and other) < wrong(written, best):
+        if other is not None and language == "en" and (wrong(written, other) < wrong(written, best) or len(written) < 4 and alike(written, other) > alike(written, best)):
             best = other
         if "".join(written) == "".join(best):           # "any one" and "anyone" sound the same
             best = written
@@ -94,7 +100,7 @@ def judge(lines: list[dict], heard: list[dict], again: list[dict] = (), silent: 
             why = f"not English ({language})"
         elif len(written) > 3 and rate > 0.2:
             why = "more than a fifth of the words are heard differently"
-        elif len(written) in (2, 3) and rate > 0.6 or len(written) == 1 and count and SequenceMatcher(None, written[0], "".join(best)).ratio() < 0.5:
+        elif len(written) in (2, 3) and rate > 0.6 and alike(written, best) < 0.7 or len(written) == 1 and count and alike(written, best) < 0.5:
             why = "something else is heard"
         elif count:
             why = "heard differently"

@@ -12,11 +12,11 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 - First film: `projects/the-dragon-s-tooth/out/the-dragon-s-tooth.mp4` (Pepper&Carrot 14, English): 16 panels, 24 shots, all in Blender, 32 lines, 1:28 minutes, 1080p. All checks pass: loudness -14.2 LUFS, 2.8 % of the words heard differently, subtitles at most 17 ms off.
 - Independent review of M1: 3 serious and 10 important findings and 2 smaller ones corrected with tests, together with 3 faults found on the way. The rest is listed under "Known limits".
 
-- Second comic, a strip that the user supplied (`projects/solo-leveling-0`, rights `personal-use`, private draft): read, spoken, art and plan ready, nothing rendered. For it the app learned: strips keep their size, a correction of `null` takes a panel out, `keep` leaves spoken words on a screen, lips stay closed for thoughts and narration, captions may lie outside their picture, and the camera never races.
+- Second comic, a strip that the user supplied (`projects/solo-leveling-0`, rights `personal-use`, private draft): `out/solo-leveling-0.mp4`, 28 shots (26 Blender, 2 simpler renderer), 38 lines, 1:32 minutes, 1080p, all checks pass (-14.1 LUFS, 3.3 % of the words heard differently, subtitles at most 29 ms off). For it the app learned: strips keep their size, a correction of `null` takes a panel out, `keep` leaves spoken words on a screen, lips stay closed for thoughts and narration, captions may lie outside their picture, and the camera never races. Clips of both renderers now fit into one film (they counted time differently, and pictures were lost), a shout such as "Hyaaah" is one sound, and the listening check no longer blames a gasp.
 
 ## Now
 
-- **The plan of `solo-leveling-0` waits for the user's OK** on the lines and the names. Then `ac run solo-leveling-0 --yes`. Blender and end-to-end tests have not run since these changes.
+- **The user watches `solo-leveling-0`.** All test groups pass (512 fast, 58 Blender, 8 models, 2 end to end).
 - **M1 is complete and M2 has not begun.** Branch `m1-first-film`, not merged, not pushed.
 
 ## Next
@@ -32,6 +32,9 @@ Read this first. `SPEC.md` says what the app must do, `PLAN.md` lists the tasks.
 - Small faults left open: names in capitals ignore the glossary's pronunciation; 16-bit grey PNGs turn white; FFmpeg is not ended with the app while mixing or editing; a comic without words made with `--no-music` fails the loudness check.
 - An Ollama address on another computer would get the pages without asking. Close this before hosted readers are used (M2).
 
+- A drawn-out "Nooo" is read as "noo-oh". A line's `say` in `edits/script.json` corrects it.
+- A shot that is black because the comic is black there is made again twice for nothing before the check gives up (about 5 minutes).
+- `ac run` without `--draft` turns a draft project into a 1080p one without saying so.
 - In strips, captions that stand alone on the paper are found as panels. For now a person or reader merges them in `edits/read.json`; doing it automatically belongs to M2.
 
 ## Decisions

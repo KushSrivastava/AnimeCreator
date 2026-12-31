@@ -143,4 +143,4 @@ def run(project) -> None:
             old.unlink()
 
 
-STAGE = Stage("voice", 2, inputs=("script.json", "cast.json", "glossary.json"), outputs=("voice.json", "audio/voice"), run=run, check=lambda project: [])
+STAGE = Stage("voice", 3, inputs=("script.json", "cast.json", "glossary.json"), outputs=("voice.json", "audio/voice"), run=run, check=lambda project: [])

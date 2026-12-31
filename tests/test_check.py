@@ -74,6 +74,23 @@ def test_short_lines_are_judged_by_their_sound(written, said, good):
     assert (listen.judge(line, [{"start": 0.0, "end": 1.2, "language": "en", "sure": 0.9, "words": words}]).bad == []) == good
 
 
+@pytest.mark.parametrize("written, said, good", [("Haah...", "Hi", True), ("Yaah!", "Yeah", True), ("And hunt monsters,", "hunt monsters my", True), ("Let me go!", "Better not so", False), ("Run away!", "I like", False)])
+def test_a_breath_is_no_word_and_a_neighbour_is_no_fault(written, said, good):
+    """Nobody can spell a gasp. And a word at the edge of a short line may be counted for the line beside it."""
+    test_short_lines_are_judged_by_their_sound(written, said, good)
+
+
+def test_the_better_hearing_of_one_word_is_the_one_that_sounds_like_it():
+    line = [{"id": "l_1", "start": 0.0, "end": 0.5, "say": "And..."}]
+    first, second = ([{"start": 0.0, "end": 0.5, "language": "en", "sure": 0.9, "words": [[w, 0.1, 0.2] for w in said.split()]}] for said in ("your", "End it"))
+    assert listen.judge(line, first).bad and not listen.judge(line, first, second).bad
+
+
+def test_a_breath_that_is_not_there_is_found():
+    line = [{"id": "l_1", "start": 0.0, "end": 0.5, "say": "Haah..."}]
+    assert [found["why"] for found in listen.judge(line, [], silent={"l_1"}).bad] == ["silent"]
+
+
 def test_a_part_that_may_be_another_language_is_not_called_good(monkeypatch, tmp_path):
     report = listen.ListenReport("de", 0.0, [], [{"start": 0.0, "end": 5.0, "language": "de", "sure": 0.55}])
     monkeypatch.setattr(check, "spoken", lambda project: LINES)
@@ -230,6 +247,13 @@ def test_leftover_lettering_is_found(film, part):
     finally:
         path.write_bytes(good)
         (film.folder / "edits/reading.json").unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("box", [(-90, 20, -10, 60), (20, -90, 60, -10), (210, 20, 260, 60), (20, 130, 60, 160)])
+def test_lettering_outside_its_picture_leaves_nothing_behind(box):
+    picture = np.random.default_rng(1).integers(0, 255, (120, 200, 3)).astype(np.float32)
+    assert check.leftover(picture, picture, box) == 0
+    assert check.leftover(picture, picture, (20, 20, 120, 90)) > 0.9
 
 
 def test_a_check_that_breaks_is_not_ok(film, monkeypatch):

@@ -57,6 +57,12 @@ def test_lettering_is_turned_into_speech(text, say):
     assert approve(text).say == say
 
 
+@pytest.mark.parametrize("text, say", [("Hyaaah!!!", "Yaah!"), ("HYAAAH!", "Yaah!"), ("Hyah!", "Yaah!"), ("Waaah! Help!", "Waah! Help!"), ("Haah...", "Haah..."), ("The bazaar", "The bazaar"), ("Hyacinth", "Hyacinth")])
+def test_a_drawn_out_cry_is_one_sound(text, say):
+    """The voice read 'Hyaaah' as 'high-aa-uh' and 'Waaah' as 'waa-uh'."""
+    assert approve(text).say == say
+
+
 def test_a_pronunciation_must_be_english_too():
     with pytest.raises(AppError):
         approve("Oni!", [Term(source="鬼", english="Oni", say="鬼", type="term")])

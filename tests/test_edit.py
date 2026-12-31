@@ -111,6 +111,22 @@ def test_personal_use_is_said_and_written_down(film, capsys):
     assert "personal use" in capsys.readouterr().out and "personal use" in files.read_json(film.folder / "edit.json")["warning"]
 
 
+@pytest.mark.parametrize("other", ["sh_1", "sh_2", "sh_3"])
+def test_clips_of_both_renderers_fit_together(film, other):
+    """The simpler renderer counts 24000 ticks in a second and Blender's clips 12288. No picture may be lost or come at another time."""
+    clip = film.folder / f"clips/draft/{other}.mp4"
+    good = clip.read_bytes()
+    try:
+        subprocess.run([str(BIN / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(clip), "-c", "copy", "-video_track_timescale", "24000", str(film.folder / "other.mp4")], check=True)
+        clip.write_bytes((film.folder / "other.mp4").read_bytes())
+        made = edit.run(film)
+        assert look(made)["frames"] == 42 + 48 + 36 + 24
+        assert [int(np.argmax(frame(made, n)[360, 640])) for n in (12, 41, 42, 70, 105)] == [2, 2, 1, 1, 0]
+        assert frame(made, 90).max() < 40, "the dip to black stays where it was"
+    finally:
+        clip.write_bytes(good)
+
+
 def test_the_old_film_stays_when_the_new_one_fails(film):
     before, clip = film.film.read_bytes(), film.folder / "clips/draft/sh_2.mp4"
     good = clip.read_bytes()

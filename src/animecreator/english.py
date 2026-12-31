@@ -66,6 +66,8 @@ def speakable(text: str, glossary: list[Term]) -> str:
     say = re.sub(r"\b([B-HJ-Zb-hj-z])-(\1)", r"\2", say, flags=re.IGNORECASE)                     # W-what
     say = re.sub(r"(^|(?<=[^.][.!?]\s))([a-z])", lambda m: m[1] + m[2].upper(), say)
     say = re.sub(r"\b([AaUu])\.\.\.", lambda m: f"{m[1]}h...", say)                              # "A... wait" is a sound, not a letter
+    say = re.sub(r"\b([Hh])ya+h+\b", lambda m: "Yaah" if m[1] == "H" else "yaah", say)             # "Hyaaah" was read as "high-aa-uh"
+    say = re.sub(r"(?<=[A-Za-z])a{3,}(?=h*\b)|\bAa{2,}(?=h*\b)", lambda m: "Aa" if m[0][0] == "A" else "aa", say)
     say = re.sub(r"([A-Za-z])\1{3,}", r"\1\1\1", say)
     say = re.sub(r"[!?]*\?[!?]*", "?", re.sub(r"!+", "!", say))
     for term in glossary:

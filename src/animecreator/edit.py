@@ -23,6 +23,7 @@ HOLD, LEAST = 0.3, 0.8                                  # seconds that a subtitl
 OUT, IN = 7, 8                                          # frames that a picture takes to become black, and to come back
 WARNING = "This film was made from pages marked for personal use. Do not publish or share it: you have not said that you may."
 FONTS = Path("C:/Windows/Fonts")
+CLOCK = ("-video_track_timescale", "24000")             # FFmpeg joins clips only when they all count time in the same steps, and else drops pictures
 LOOK = ("-c:v", "libx264", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv")
 
 
@@ -223,6 +224,9 @@ def run(project, draft: bool | None = None) -> Path:
             images.write(work / "card.png", _card(still, project))
             _ffmpeg(work, "-loop", "1", "-framerate", FPS, "-i", "card.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-frames:v", times.card, *LOOK, "-crf", "15", "card.mp4", what="The end card")
             parts.append(work / "card.mp4")
+        for number, part in enumerate(parts):           # the two renderers count differently; the pictures are only copied
+            _ffmpeg(work, "-i", part.resolve(), "-map", "0:v", "-c", "copy", *CLOCK, f"part{number}.mp4", what=f"The clip {part.name}")
+        parts = [work / f"part{number}.mp4" for number in range(len(parts))]
         files.write_text(work / "clips.txt", "".join(f"file {_quoted(path.resolve())}\n" for path in parts))
         files.write_text(work / "film.srt", _srt(found))
         burn = project.settings.get("subtitles", "burn") == "burn" and bool(found)
@@ -258,5 +262,5 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("edit", 1, inputs=("shots.yaml", "clips", "audio/mix.wav", "script.json", "voice.json", "read.json", "reading.json"), outputs=("edit.json", "out/<film>.mp4", "out/<film>.srt"), run=run, check=check,
+STAGE = Stage("edit", 2, inputs=("shots.yaml", "clips", "audio/mix.wav", "script.json", "voice.json", "read.json", "reading.json"), outputs=("edit.json", "out/<film>.mp4", "out/<film>.srt"), run=run, check=check,
               settings=("draft", "end_card", "title", "credit", "rights", "subtitles"))

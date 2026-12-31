@@ -219,9 +219,9 @@ def _art(project, seen) -> Finding:
 def leftover(source: np.ndarray, whole: np.ndarray, box) -> float:
     """How much the fine lines in a place are still those of the page: 0 not at all, 1 the letters are still there."""
     x0, y0, x1, y1 = (max(0, round(v)) for v in box)
-    a, b = (cv2.cvtColor(np.ascontiguousarray(p[y0:y1, x0:x1]).astype(np.float32), cv2.COLOR_BGR2GRAY) for p in (source, whole))
-    if min(a.shape) < 6:
+    if min(*source[y0:y1, x0:x1].shape[:2], x1 - x0, y1 - y0) < 6:      # also lettering that lies outside its picture
         return 0.0
+    a, b = (cv2.cvtColor(np.ascontiguousarray(p[y0:y1, x0:x1]).astype(np.float32), cv2.COLOR_BGR2GRAY) for p in (source, whole))
     a, b = a - cv2.GaussianBlur(a, (0, 0), 6), b - cv2.GaussianBlur(b, (0, 0), 6)
     size, most = max(24, min(a.shape)), 0.0
     for y in range(0, max(1, a.shape[0] - size // 2), size):            # piece by piece, so that one letter is enough
@@ -292,5 +292,5 @@ def check(project) -> list[str] | None:
     return problems or (None if any(finding["status"] == "unchecked" for finding in report["checks"]) else [])
 
 
-STAGE = Stage("check", 2, inputs=("edit.json", "out/<film>.mp4", "audio/voices.wav", "mix.json", "shots.yaml", "art", "script.json", "voice.json", "read.json", "reading.json"), outputs=("out/report.json", "out/contact.jpg"),
+STAGE = Stage("check", 3, inputs=("edit.json", "out/<film>.mp4", "audio/voices.wav", "mix.json", "shots.yaml", "art", "script.json", "voice.json", "read.json", "reading.json"), outputs=("out/report.json", "out/contact.jpg"),
               run=run, check=check, settings=("draft",))
