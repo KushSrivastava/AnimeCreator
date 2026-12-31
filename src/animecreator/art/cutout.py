@@ -55,17 +55,18 @@ def _solid(seen: np.ndarray, sure: np.ndarray) -> np.ndarray:
 
 def _own_part(seen: np.ndarray, points: list) -> np.ndarray:
     """Without the crumbs, and without a neighbour who reaches into the box: what holds the known points, or the largest piece."""
-    count, labels, stats, _ = cv2.connectedComponentsWithStats((seen > 0.3).astype(np.uint8))
+    near = cv2.dilate((seen > 0.3).astype(np.uint8), images.disc(max(4, round(0.02 * max(seen.shape)))))      # a collar or a belt can part a body
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(near)
     if count < 3:
         return seen
     held = {labels[int(y), int(x)] for x, y in points if 0 <= int(y) < seen.shape[0] and 0 <= int(x) < seen.shape[1]} - {0}
     largest = 1 + int(stats[1:, cv2.CC_STAT_AREA].argmax())
     keep = np.isin(labels, list(held or {largest})).astype(np.uint8)
-    return seen * (cv2.dilate(keep, images.disc(5)) > 0)
+    return seen * (keep > 0)
 
 
-def score(alpha: np.ndarray, box: list, points: list = ()) -> float:
-    """0 to 1. A good cut-out fills a fair part of its box, has a sharp edge, holds the face and does not end in a straight line with its box."""
+def score(alpha: np.ndarray, box: list, points: list = (), chest: tuple | None = None) -> float:
+    """0 to 1. A good cut-out fills a fair part of its box, has a sharp edge, holds the face and the chest and does not end in a straight line with its box."""
     x0, y0, x1, y1 = box
     part = alpha[y0:y1, x0:x1]
     solid = (part > 0.5).astype(np.uint8)
@@ -76,7 +77,12 @@ def score(alpha: np.ndarray, box: list, points: list = ()) -> float:
     width = float(((part > 0.1) & (part < 0.9)).sum()) / edge           # how many pixels wide the uncertain edge is
     sharp = float(np.clip(1 - (width - 6) / 18, 0, 1))
     near = cv2.dilate((alpha > 0.5).astype(np.uint8), images.disc(6))
-    inside = [near[min(alpha.shape[0] - 1, max(0, int(y))), min(alpha.shape[1] - 1, max(0, int(x)))] > 0 for x, y in points]
+
+    def held(x, y):
+        return near[min(alpha.shape[0] - 1, max(0, int(y))), min(alpha.shape[1] - 1, max(0, int(x)))] > 0
+    if chest and not held(*chest):                      # a head would move and its body stay behind
+        return 0.0
+    inside = [held(x, y) for x, y in points]
     sides = {0: solid[:, 1], 1: solid[1], 2: solid[:, -2], 3: solid[-2]}
     ends = (0, 0, alpha.shape[1], alpha.shape[0])                       # where the picture ends, a figure may end as well
     cut = max([float(line.mean()) for i, line in sides.items() if abs(box[i] - ends[i]) > 3], default=0.0)

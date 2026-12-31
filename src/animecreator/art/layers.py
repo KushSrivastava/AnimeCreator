@@ -49,12 +49,14 @@ def build(job: dict, paint, find) -> None:
     note, panel, folder = PanelNote(**job["note"]), job["panel"], Path(job["out"])
     place = canvas.of(panel, note)
     x0, y0, x1, y1 = place.crop
-    source = images.read(Path(job["page"]))[y0:y1, x0:x1]
+    page = images.read(Path(job["page"]))
+    source = page[y0:y1, x0:x1]
     if place.scale < 1:
         source = cv2.resize(source, (round((x1 - x0) * place.scale), round((y1 - y0) * place.scale)), interpolation=cv2.INTER_AREA)
     source = np.ascontiguousarray(source)
     areas = {area.get("id", str(number)): _area(area, place) for number, area in enumerate(job["areas"])}
-    cleaned = clean.run(source, list(areas.values()), paint)
+    left, top = place.pad[:2]
+    cleaned = clean.run(source, list(areas.values()), paint, [[(x - left, y - top) for x, y in (place.point(*p) for p in part)] for part in note.erase])
     picture = extend.by(cleaned.image, place.pad, paint).image
     size, about = picture.shape[:2], {"cut": {}, "soft": {}, "left_out": [], "lettering": round(float((cleaned.mask > 0).mean()), 4), "pad": place.pad}
 
@@ -65,8 +67,9 @@ def build(job: dict, paint, find) -> None:
         outlines = {key: [[place.point(*p) for p in part] for part in getattr(figure, key)] for key in ("outline", "plus", "minus")}
         alpha, how_good = None, 0.0
         if figure.layer != "soft":
-            alpha = cutout.alpha(picture, box, find, points=points, **outlines)
-            how_good = 1.0 if figure.outline or figure.layer == "cut" else cutout.score(alpha, box, points)
+            body = [place.point(*p) for p in (figure.neck, figure.chest) if p]
+            alpha = cutout.alpha(picture, box, find, points=points + body, **outlines)
+            how_good = 1.0 if figure.outline or figure.layer == "cut" else cutout.score(alpha, box, points, place.point(*figure.chest) if figure.chest else None)
         if alpha is not None and how_good >= GOOD and (alpha > 0.5).any():
             cuts.append((name, DEPTH[figure.depth], alpha))
             about["cut"][name] = how_good
@@ -86,27 +89,61 @@ def build(job: dict, paint, find) -> None:
         plate = clean.fill(picture, hole, paint).image
     folder.mkdir(parents=True, exist_ok=True)
     images.write(folder / "plate.png", plate)
+    images.write(folder / "changed.png", cv2.copyMakeBorder(cleaned.mask, place.pad[1], place.pad[3], left, place.pad[2], cv2.BORDER_CONSTANT, value=0))      # where lettering was
     entries = [Layer(id="plate", png="plate.png", depth=back, box=(0, 0, size[1], size[0]), role="plate")]
     for name, alpha in softs:
         entries.append(_save(folder, name, picture.astype(np.float32), alpha, back, "cast"))
     for number, (name, depth, alpha) in enumerate(cuts):
         others = np.max([a for i, (_, _, a) in enumerate(cuts) if i != number] or [np.zeros(size, np.float32)], axis=0)
         entries.append(_save(folder, name, *_loose(picture, plate, alpha, others), depth, "cast"))
-    whole = extend.by(source, place.pad, lambda part, gap: part).image if any(a.kind == "sfx" for a in areas.values()) else None
+    whole, behind = _around(page, source, cleaned.image, place) if any(a.kind == "sfx" for a in areas.values()) else (None, None)
     for id, area in areas.items():                      # a drawn sound comes back when it is heard
         if area.kind == "sfx":
-            alpha = np.zeros(size, np.float32)
-            left, top = place.pad[:2]
-            mask = clean.lettering(source, area, list(areas.values()))
-            alpha[top:top + mask.shape[0], left:left + mask.shape[1]] = mask / 255.0
-            different = cv2.absdiff(whole, picture).max(axis=2).astype(np.float32)
-            alpha = images.soft(10, 70, cv2.GaussianBlur(different, (0, 0), 0.7)).astype(np.float32) * alpha
+            limit = np.zeros(size, np.float32)
+            a, b, c, d = clean._inside([v + p for v, p in zip(area.text, (left, top, left, top))], size, 10)
+            limit[b:d, a:c] = 1
+            different = cv2.absdiff(whole, behind).max(axis=2).astype(np.float32)
+            alpha = images.soft(10, 70, cv2.GaussianBlur(different, (0, 0), 0.7)).astype(np.float32) * limit * _ink(whole, behind, different * limit)
             if (alpha > 0.5).any():
-                entries.append(_save(folder, f"sfx_{id}", cutout.bleed(_unmix(whole, picture, alpha), alpha), alpha, -0.02, "front"))
+                entries.append(_save(folder, f"sfx_{id}", cutout.bleed(_unmix(whole, behind, alpha), alpha), alpha, -0.02, "front"))
     if "fire" in note.air:
         _fire(plate, folder / "fire.png")
     files.write_json(folder / "about.json", {**about, "stamp": job.get("stamp", "")})
     files.write_json(folder / "layers.json", ShotArt(width=size[1], height=size[0], layers=entries).model_dump(mode="json"))
+
+
+def _ink(whole: np.ndarray, behind: np.ndarray, different: np.ndarray) -> np.ndarray:
+    """How much of each pixel is the colour of the letters. Painted background is never quite the old one, and that is no letter."""
+    strong = different > 0.7 * np.percentile(different[different > 20], 95) if (different > 20).any() else different > 255
+    if not strong.any():
+        return np.ones(different.shape, np.float32)
+    ink = np.median(whole[strong], axis=0).astype(np.float32)
+    if (np.abs(whole[strong] - ink).max(axis=1) < 45).mean() < 0.6:      # letters of several colours
+        return np.ones(different.shape, np.float32)
+    way = ink - behind.astype(np.float32)
+    share = ((whole.astype(np.float32) - behind) * way).sum(axis=2) / np.maximum((way ** 2).sum(axis=2), 1)
+    away = np.linalg.norm(whole.astype(np.float32) - behind - share[..., None] * way, axis=2)       # a colour that lies beside the way from background to ink
+    return (images.soft(0.35, 0.85, share) * (1 - images.soft(35, 70, away))).astype(np.float32)
+
+
+def _around(page: np.ndarray, source: np.ndarray, cleaned: np.ndarray, place) -> tuple[np.ndarray, np.ndarray]:
+    """The canvas as it is on the page, and the same without lettering. Drawn sounds often reach over the edge of their panel."""
+    left, top, right, bottom = place.pad
+    more = [round(p / place.scale) for p in place.pad]
+    x0, y0, x1, y1 = place.crop
+    a, b, c, d = max(0, x0 - more[0]), max(0, y0 - more[1]), min(page.shape[1], x1 + more[2]), min(page.shape[0], y1 + more[3])
+    part = cv2.copyMakeBorder(page[b:d, a:c], b - (y0 - more[1]), y1 + more[3] - d, a - (x0 - more[0]), x1 + more[2] - c, cv2.BORDER_REPLICATE)
+    whole = cv2.resize(part, (place.width, place.height), interpolation=cv2.INTER_AREA)
+    inside = (slice(top, top + source.shape[0]), slice(left, left + source.shape[1]))
+    whole[inside] = source
+    beside = np.ones(whole.shape[:2], bool)
+    beside[inside] = False
+    grown = cv2.copyMakeBorder(cleaned, top, bottom, left, right, cv2.BORDER_REPLICATE)
+    if beside.any():                                    # paper, or the last rows of the picture that lie outside the crop
+        paper = np.median(whole[beside], axis=0)
+        nearer = np.abs(whole - paper).max(axis=2) < cv2.absdiff(whole, grown).max(axis=2)
+        grown[beside & nearer] = paper
+    return whole, grown
 
 
 def _area(area: dict, place) -> clean.Area:

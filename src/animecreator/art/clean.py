@@ -167,8 +167,11 @@ def _letters(picture: np.ndarray, area: Area) -> np.ndarray:
     return mask
 
 
-def run(picture: np.ndarray, areas: list[Area], paint) -> CleanResult:
+def run(picture: np.ndarray, areas: list[Area], paint, outlines: list = ()) -> CleanResult:
+    """`outlines`: more that has to go, as lists of points."""
     mask = np.zeros(picture.shape[:2], np.uint8)
+    for outline in outlines:
+        cv2.fillPoly(mask, [np.array(outline, np.float32).round().astype(np.int32)], 255)
     for area in areas:
         mask |= lettering(picture, area, areas)
     return fill(picture, mask, paint)

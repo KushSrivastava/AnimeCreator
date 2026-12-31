@@ -95,6 +95,46 @@ def test_texture_is_still_painted_where_there_is_texture():
     assert np.abs(done.astype(int) - plain)[inside].mean() < 1.5, "what the model painted is kept"
 
 
+def job_of(tmp_path, page, note, areas, box):
+    images.write(tmp_path / "page.png", page)
+    return {"id": "n_1", "page": str(tmp_path / "page.png"), "out": str(tmp_path / "n_1"), "panel": {"bbox": box}, "areas": areas, "note": note.model_dump(mode="json")}
+
+
+def test_the_ribbon_of_a_caption_goes_where_the_reader_marks_it(tmp_path):
+    plain = scene(1600, 900)
+    picture = plain.copy()
+    cv2.fillPoly(picture, [np.array([[200, 100], [600, 90], [560, 150], [600, 220], [200, 210]])], (20, 90, 140), cv2.LINE_AA)
+    note = PanelNote(id="n_1", erase=[[(115, 85), (385, 80), (385, 260), (115, 250)]])
+    layers.build(job_of(tmp_path, picture, note, [], [0, 0, 1600, 900]), paint, None)
+    plate = images.read(tmp_path / "n_1/plate.png")
+    assert np.abs(plate[95:215, 200:590].astype(int) - plain[98:218, 203:593]).mean() < 25
+    assert (plate[400:] == picture[403:897, 3:-3]).all(), "all else stays"
+
+
+def test_a_drawn_sound_that_sticks_out_of_its_panel_comes_back_whole(tmp_path):
+    page = np.full((800, 1400, 3), 255, np.uint8)
+    page[150:750, 50:1350] = cv2.GaussianBlur(scene(1300, 600), (0, 0), 9)
+    cv2.putText(page, "BOOM", (400, 260), cv2.FONT_HERSHEY_DUPLEX, 6, (20, 20, 160), 16, cv2.LINE_AA)          # reaches 45 pixels above the picture
+    area = {"id": "t_1", "text": [380, 110, 900, 275], "lines": [], "bubble": None, "kind": "sfx"}
+    layers.build(job_of(tmp_path, page, PanelNote(id="n_1"), [area], [50, 150, 1350, 750]), paint, None)
+    art = layers.load(tmp_path / "n_1")
+    word = next(layer for layer in art.layers if layer.id == "sfx_t_1")
+    alpha = images.read(word.png, cv2.IMREAD_UNCHANGED)[..., 3]
+    assert word.box[1] < art.layers[0].box[1] + 40 and 135 <= (alpha.max(axis=1) > 128).sum() <= 165, "all its height, also above the panel"
+    assert (alpha > 128).mean() < 0.5, "only the letters, no piece of paper"
+
+
+def test_a_reader_can_correct_where_lettering_is(tmp_path):
+    from types import SimpleNamespace
+    from animecreator.art import stage
+    images.write(tmp_path / "pages/01.png", scene())
+    files.write_json(tmp_path / "read.json", {"pages": [{"id": "p_1", "file": "pages/01.png"}], "panels": [{"id": "n_1", "page": "p_1", "bbox": [100, 100, 600, 300]}],
+                     "texts": [{"id": "t_1", "panel": "n_1", "bbox": [200, 110, 300, 140], "lines": [[200, 110, 300, 140]], "bubble": [190, 100, 320, 150], "kind": "sfx"}]})
+    files.write_json(tmp_path / "reading.json", {"panels": [{"id": "n_1"}], "texts": [{"id": "t_1", "kind": "sfx", "box": [100, -50, 900, 500]}]})
+    area = stage.panel_jobs(SimpleNamespace(folder=tmp_path))[0]["areas"][0]
+    assert area["text"] == [150, 90, 550, 200] and area["lines"] == [] and area["bubble"] is None
+
+
 # ---- more room around a picture
 
 @pytest.mark.parametrize("size", [(900, 300), (300, 900)])
@@ -215,13 +255,35 @@ def test_score_knows_a_good_cut_from_a_vague_one():
 
 def test_a_cut_out_that_ends_with_its_box_is_no_figure():
     """The model often takes the chair and the floor as well. Then the shape ends in a straight line where the box ends."""
-    mask = person(scene(1000, 500)).astype(np.float32) / 255
+    mask = person(scene(1000, 562)).astype(np.float32) / 255
     mask[330:450, 520:690] = 1
     whole = cv2.GaussianBlur(mask, (0, 0), 1)
     assert cutout.score(whole, (520, 50, 690, 450), [(600, 150)]) < 0.4
     low = np.zeros((500, 1000), np.float32)
     low[100:, 520:690] = 1
     assert cutout.score(cv2.GaussianBlur(low, (0, 0), 1), (480, 60, 730, 500), [(600, 150)]) > 0.7, "where the picture itself ends that is fine"
+
+
+def test_a_figure_in_two_pieces_stays_together(tmp_path):
+    """A white collar can look like background. The body below it still belongs to the head. A stranger in the box does not."""
+    picture = scene(1000, 562)
+    mask = person(picture)
+    seen = cv2.GaussianBlur(mask, (0, 0), 1)
+    seen[205:217] = 0                                   # nothing seen at the neck
+    cv2.circle(seen, (770, 470), 22, 255, -1)           # someone else
+    for more in ({"chest": (600, 550)}, {}):
+        art = build(tmp_path, picture, [note(motion="run", head=(600, 270), **more)], lambda part, box: seen[box[1]:box[3], box[0]:box[2]], paint=lambda part, mask: part)
+        x0, y0, x1, y1 = art.layers[1].box
+        assert y0 < 100 and y1 > 400 and x1 < 720, more
+
+
+def test_a_head_without_its_body_is_no_figure(tmp_path):
+    """Otherwise the head moves and the chest stays behind."""
+    picture = scene(1000, 562)
+    seen = cv2.GaussianBlur(person(picture), (0, 0), 1)
+    seen[215:330] = 0                                   # the model lost the chest
+    art = build(tmp_path, picture, [note(motion="talk", chest=(600, 480))], lambda part, box: seen[box[1]:box[3], box[0]:box[2]], paint=lambda part, mask: part)
+    assert files.read_json(art.layers[0].png.parent / "about.json")["soft"] == {"ann": 0.0}
 
 
 def test_a_body_has_no_holes_of_glass(tmp_path):
@@ -250,9 +312,9 @@ def test_a_real_panel_is_cleaned_and_cut(tmp_path):
     answer = jobs.run_worker("animecreator.art.stage", {"panels": [job]}, 110)
     assert answer["peak_mb"] < 2500
     art = layers.load(tmp_path / "n_1")
-    plate, source = images.read(art.layers[0].png), images.read(page)[1181:2068, 102:2382]
+    plate, source = images.read(art.layers[0].png), images.read(page)[1185:2064, 106:2378]             # without the drawn frame
     changed = np.abs(plate.astype(int) - source).max(axis=2) > 2
     changed[:, :960] = False                            # the balloon and the hole behind the figure
     assert not changed.any()
-    left = Reader().read(plate, [TextArea((218, 9, 678, 149), "bubble", 1.0)], "en")
+    left = Reader().read(plate, [TextArea((214, 5, 674, 145), "bubble", 1.0)], "en")
     assert not any(len(found.text) > 2 and found.confidence > 0.5 for found in left), left

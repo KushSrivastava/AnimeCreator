@@ -10,7 +10,7 @@ from animecreator import files, images, jobs, models, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
-VERSION, LARGEST = 2, 900                               # pixels that the painting model sees at once
+VERSION, LARGEST = 3, 900                               # pixels that the painting model sees at once
 MOST_CHANGED = 0.35                                     # of a panel. Larger balloons leave too little of the drawing
 
 
@@ -82,13 +82,19 @@ def panel_jobs(project) -> list[dict]:
     """One job for each panel, with a stamp of everything that its art depends on."""
     read, reading = stages.effective(project, "read"), stages.effective(project, "reading")
     pages, notes, kinds = {p["id"]: p for p in read["pages"]}, {n["id"]: n for n in reading["panels"]}, {t["id"]: t["kind"] for t in reading["texts"]}
+    boxes = {t["id"]: t["box"] for t in reading["texts"] if t.get("box")}
     result, marks = [], {id: files.digest(project.folder / page["file"]) for id, page in pages.items()}
     for panel in read["panels"]:
         areas = [{"id": t["id"], "text": t["bbox"], "lines": t["lines"], "bubble": t["bubble"], "kind": kinds.get(t["id"], t["kind"])}
                  for t in read["texts"] if t["panel"] == panel["id"] and kinds.get(t["id"], t["kind"]) != "sign"]
+        x0, y0, x1, y1 = panel["bbox"]
+        for area in areas:
+            if box := boxes.get(area["id"]):
+                area |= {"lines": [], "bubble": None, "text": [round(v) for v in (x0 + box[0] * (x1 - x0) / 1000, y0 + box[1] * (y1 - y0) / 1000,
+                                                                                x0 + box[2] * (x1 - x0) / 1000, y0 + box[3] * (y1 - y0) / 1000)]}
         job = {"id": panel["id"], "page": str(project.folder / pages[panel["page"]]["file"]), "panel": panel, "areas": areas, "note": notes[panel["id"]],
                "out": str(project.folder / "art" / panel["id"])}
-        drawn = {key: job["note"].get(key) for key in ("figures", "crop", "air")}
+        drawn = {key: job["note"].get(key) for key in ("figures", "crop", "air", "erase")}
         result.append({**job, "stamp": files.digest("art", VERSION, marks[panel["page"]], panel["bbox"], areas, drawn)})
     return result
 
