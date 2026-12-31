@@ -3,7 +3,7 @@
     blender --background --factory-startup --python moves.py -- <mesh2motion-app/static/assets> <parts folder>
 
 People: for every bone, how far it is turned from the T-pose, in the space of the whole figure (looks towards -y, z up).
-Dragon: the turn and the shift of every bone, as Blender keeps them. Both have 24 poses a second.
+Dragon and lizard: the turn and the shift of every bone, as Blender keeps them. Both have 24 poses a second.
 """
 import os
 import sys
@@ -15,8 +15,14 @@ PEOPLE = {
     "crouch": "ninjajump-start", "tuck": "ninjajump-idle", "air": "jump-air", "spin": "sword-regular-c", "smash": "jump-attack", "air_slash": "sword-attack-air-vertical",
     "fall": "freefall", "land": "land-three-point", "stab": "dagger-stab", "combo": "one-hand-slash-combo", "ready": "idle-sword", "dash": "sword-dash-rm",
     "slash_a": "sword-regular-a", "slash_b": "sword-regular-b", "run": "sprint", "run_anime": "run-anime", "walk": "walk", "idle": "idle-subtle", "hit": "hit-knockback",
+    "talk": "idle-talking", "listen": "idle-listening", "weak": "idle-hurt", "shiver": "shiver", "kneel": "kneel", "mend": "fixing-kneeling", "tired": "tired-kneeling", "ground": "sit-ground-idle", "sit": "sitting-idle",
+    "wake": "laytoidle", "sleep": "sleeping", "cast_in": "spell-simple-enter", "cast": "spell-simple-shoot", "cast_idle": "spell-simple-idle", "blast": "two-hand-blast", "burst": "power-burst", "power": "power-up",
+    "slam": "two-handed-overhead-slam", "sweep": "two-handed-horizontal-swing", "thrust": "spear-thrust", "guard": "sword-block", "defend": "defend", "hook": "melee-hook", "chop": "chop-wood", "slide": "slide-start",
+    "scratch": "zombie-scratch", "shamble": "zombie-walk-2", "yell": "zombie-yell", "creep": "walk-cautious", "stomp": "walk-large", "formal": "walk-formal", "struck": "hit-chest", "die": "death-b", "float": "levitate-idle", "pole": "polearm-idle",
 }
 DRAGON = {"flap": "fly-flap", "glide": "fly-glide", "roar": "roar", "fire": "fire-breath", "bite": "attack", "hurt": "hurt", "idle": "idle", "walk": "walk", "take_off": "take-off", "land": "land", "death": "death"}
+
+LIZARD = {"bite": "attack", "roar": "roar", "walk": "walk", "idle": "idle", "hit": "hit", "tail": "tail-attack", "death": "death"}
 
 BONES = {"pelvis": "C_Hips", "spine_01": "C_Spine", "spine_02": "C_Chest", "spine_03": "C_UpperChest", "neck_01": "C_Neck", "head": "C_Head"}
 for side in "LR":
@@ -27,9 +33,9 @@ for side in "LR":
             BONES[f"{theirs}_0{joint}_{side.lower()}"] = f"{side}_{ours}{joint}"
 
 
-def figure(folder: str):
+def figure(folder: str, model: str = "model.glb"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(folder, "model.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(folder, model))
     return next(thing for thing in bpy.data.objects if thing.type == "ARMATURE")
 
 
@@ -67,11 +73,11 @@ def people(folder: str) -> dict:
     return data
 
 
-def dragon(folder: str) -> dict:
-    arm = figure(folder)
+def beast(folder: str, clips: dict, model: str = "model.glb") -> dict:
+    arm = figure(folder, model)
     names = [bone.name for bone in arm.pose.bones]
     data = {"names": np.array(names)}
-    for name, clip in DRAGON.items():
+    for name, clip in clips.items():
         for frame, count in play(arm, folder, clip):
             if frame == 0:
                 turns, shifts = np.empty((count, len(names), 4), np.float32), np.empty((count, len(names), 3), np.float32)
@@ -84,6 +90,6 @@ def dragon(folder: str) -> dict:
 
 if __name__ == "__main__":
     assets, parts = sys.argv[sys.argv.index("--") + 1:][:2]
-    for file, data in (("people.npz", people(os.path.join(assets, "human"))), ("dragon.npz", dragon(os.path.join(assets, "dragon")))):
+    for file, data in (("people.npz", people(os.path.join(assets, "human"))), ("dragon.npz", beast(os.path.join(assets, "dragon"), DRAGON)), ("lizard.npz", beast(os.path.join(assets, "kaiju"), LIZARD, "variations/trex.glb"))):
         np.savez_compressed(os.path.join(parts, file), **data)
         print("RESULT", file, {name: len(value) for name, value in data.items() if name != "names" and " " not in name}, flush=True)

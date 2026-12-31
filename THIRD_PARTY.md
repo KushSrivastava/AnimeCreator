@@ -11,6 +11,8 @@
 | File | From | Licence | Changes |
 |---|---|---|---|
 | `figures/parts/dragon.glb` | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), commit 342da14, `static/assets/dragon/model.glb` | CC0 1.0 for models, rigs and animations, see `figures/parts/LICENSE-CC0-mesh2motion.md` | none |
+| `figures/parts/trex.glb`, `sword_F.glb`, `halberd.glb`, `hammer_C.glb`, `spear_A.glb`, `staff_A.glb` | the same project | CC0 1.0 | none |
+| `figures/parts/lizard.npz` | movements of the same project | CC0 1.0 | turned into numbers by `figures/moves.py` |
 | `figures/parts/people.npz`, `dragon.npz` | 19 human and 11 dragon movements of the same project | CC0 1.0 | turned into numbers by `figures/moves.py` |
 | `figures/parts/Base_Male.vrm` (not in git, 17 MB) | VRoid Project, base model. Copied from the user's own project VVVV | CC0, written in the file itself | none |
 | `figures/people.py`, `figures/acting.py` | the user's own project VVVV | the user's | shortened, made general |
