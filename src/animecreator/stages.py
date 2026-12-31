@@ -3,9 +3,11 @@
 A project is any object with `folder: Path` and `settings: dict`. Machine results are `<stage>.json`.
 Corrections are `edits/<stage>.json`: {"texts": {"t_12ab": {"text_en": "Run!"}}}. A stage never writes there.
 """
+import shutil
 import time
 import traceback
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Callable
 
 import yaml
@@ -23,6 +25,7 @@ class Stage:
     run: Callable
     check: Callable                             # list of problems, or None when it could not look
     settings: tuple[str, ...] = ()              # the project settings this stage depends on
+    code: tuple[Path, ...] = ()                 # programs of its own whose change gives other results
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,7 @@ class StageResult:
     status: str                                 # done, skipped, stale, waiting, failed, unchecked, new, or stopped: it began and did not end
     seconds: float = 0.0
     error: dict | None = None
+    note: str = ""                              # something a person should know
 
 
 class Waiting(Exception):
@@ -42,7 +46,7 @@ FINISHED = ("done", "unchecked")
 
 def _fingerprint(project, stage: Stage) -> str:
     inputs = [part for name in stage.inputs for part in (name, project.folder / name, project.folder / "edits" / name.replace(".yaml", ".json"))]
-    return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs)
+    return files.digest(stage.name, stage.version, {key: project.settings.get(key) for key in stage.settings}, *inputs, *stage.code)
 
 
 def _outputs(project, stage: Stage) -> list:
@@ -68,10 +72,24 @@ def _is_current(project, stage: Stage, saved: dict) -> bool:
             and saved.get("outputs") == _results(project, stage) and all(path.exists() for path in _outputs(project, stage)))
 
 
+def _keep(project, stage: Stage, saved: dict) -> str:
+    """A result that a person changed by hand is about to be made again. It is kept, and the person hears where such changes belong."""
+    if not saved.get("outputs") or saved["outputs"] == _results(project, stage):
+        return ""
+    kept = []
+    for path in _outputs(project, stage):
+        if path.is_file() and path.suffix in (".json", ".yaml") and path.parent == project.folder:
+            copy = next(p for p in (path.with_name(f"{path.stem}.changed{'' if n == 1 else f'-{n}'}{path.suffix}") for n in range(1, 10000)) if not p.exists())
+            shutil.copyfile(path, copy)
+            kept.append(copy.name)
+    return f"The result of '{stage.name}' was changed by hand and is made again. Your version is kept as {', '.join(kept)}. Changes in {project.folder / 'edits'} are never overwritten." if kept else ""
+
+
 def run(project, name: str, force: bool = False) -> StageResult:
-    stage = STAGES[name]
-    if not force and _is_current(project, stage, _saved(project, name)):
+    stage, before = STAGES[name], _saved(project, name)
+    if not force and _is_current(project, stage, before):
         return StageResult("skipped")
+    note = _keep(project, stage, before)
     inputs, start = _fingerprint(project, stage), time.monotonic()
     status, error = "done", None
     _save(project, name, StageResult("stopped"))                # true until the stage ends, whatever happens to this program
@@ -90,7 +108,7 @@ def run(project, name: str, force: bool = False) -> StageResult:
         files.write_text(log, traceback.format_exc())
         status, error = "failed", AppError("unexpected", f"{name} stopped: {type(problem).__name__}: {problem}.",
                                            f"The details are in {log}.").as_dict()
-    result = StageResult(status, round(time.monotonic() - start, 2), error)
+    result = StageResult(status, round(time.monotonic() - start, 2), error, note)
     _save(project, name, result, inputs=inputs, outputs=_results(project, stage))
     return result
 

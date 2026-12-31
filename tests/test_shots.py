@@ -13,11 +13,11 @@ FRAME = 1 / 24
 @pytest.fixture
 def make(tmp_path, monkeypatch):
     """`make(panels, lines)`: a project that has been read, spoken and whose art is ready. A panel is a note; a line is (panel, speaker, seconds)."""
-    def build(panels, lines=(), soft=(), out=(), words=(), size=(2200, 1100)):
+    def build(panels, lines=(), soft=(), out=(), words=(), size=(2200, 1100), direction="ltr"):
         folder, w, h = tmp_path / "film", *size
         notes = [{"id": f"n_{i}", "mood": "calm", "action": f"action {i} ends", "function": "why", **note} for i, note in enumerate(panels)]
         files.write_json(folder / "read.json", {
-            "direction": "ltr", "pages": [{"id": "p_1", "file": "pages/001.png", "number": 1, "name": "1", "width": 2400, "height": 9000}],
+            "direction": direction, "pages": [{"id": "p_1", "file": "pages/001.png", "number": 1, "name": "1", "width": 2400, "height": 9000}],
             "panels": [{"id": note["id"], "page": "p_1", "bbox": [100, 1200 * i, 100 + w, 1200 * i + h], "order": i, "borderless": False} for i, note in enumerate(notes)],
             "texts": [{"id": f"t_{n}", "page": "p_1", "panel": f"n_{p}", "bbox": [200, 1200 * p + 20, 500, 1200 * p + 120], "kind": "sfx", "order": 100 + n, "source_text": word,
                        "source_lang": "en", "confidence": 1.0} for n, (p, word) in enumerate(words)]})
@@ -227,3 +227,52 @@ def test_the_risk_grows_with_what_happens(make):
     calm = tiers.score(make([{}]).plan[0])
     fight = tiers.score(make([{"impact": [500, 500], "figures": [person("ann", 200, motion="strike"), person("bo", 500, motion="recoil"), person("cy", 800)]}], [(0, "ann", 5.0)]).plan[0])
     assert 0 <= calm <= 3 and 9 <= fight <= 18
+
+
+@pytest.mark.parametrize("size", [(350, 500), (500, 600), (600, 450), (1100, 350), (650, 700), (1000, 500), (1200, 1200)])
+@pytest.mark.parametrize("lines", [0, 1, 3])
+def test_small_panels_get_a_plan_too(make, size, lines):
+    """Most comics on the web are not 2400 pixels wide."""
+    for people in ([], [person("ann")]):
+        plan = make([{"figures": people}], [(0, "ann", 3.0)] * lines, size=size).plan
+        for shot in plan:
+            assert shot.camera[0] != shot.camera[-1], "something always moves a little"
+
+
+def seen(plan, axis: int) -> tuple[float, float]:
+    """From where to where the camera looks along one side of the picture, as parts of it."""
+    size, half = plan[0].art_size[axis], (0.5, 9 / 32)[axis]
+    keys = [key for shot in plan for key in shot.camera]
+    return min((key.x, key.y)[axis] - half * key.w for key in keys) / size, max((key.x, key.y)[axis] + half * key.w for key in keys) / size
+
+
+@pytest.mark.parametrize("size, axis", [((1600, 2400), 1), ((800, 2400), 1), ((2400, 700), 0)])
+@pytest.mark.parametrize("lines", [0, 1, 3])
+def test_a_long_picture_is_seen_from_end_to_end(make, size, axis, lines):
+    """Without notes from a reader nobody knows what matters, so nothing is left out."""
+    plan = make([{}], [(0, "narrator", 3.0)] * lines, size=size).plan
+    first, last = seen(plan, axis)
+    assert first < 0.03 and last > 0.97, (first, last)
+    way = [(shot.camera[0].x, shot.camera[0].y)[axis] for shot in plan]
+    assert way == sorted(way) and (plan[-1].camera[-1].x, plan[-1].camera[-1].y)[axis] > way[0], "in the order in which it is read"
+    assert all(1.6 - 1e-6 <= shot.seconds <= 4.0 + 1e-6 for shot in plan) or lines
+
+
+def test_a_long_picture_of_a_manga_is_seen_from_the_right(make):
+    plan = make([{}], size=(2400, 700), direction="rtl").plan
+    assert plan[0].camera[0].x > plan[-1].camera[-1].x
+
+
+@pytest.mark.parametrize("camera", ["auto", "left", "right", "up", "down", "push", "pull", "reveal"])
+def test_a_cut_to_another_view_keeps_the_stops_of_the_camera(make, monkeypatch, camera):
+    """Only the first view gives way, or a blow loses its hold and a long look its places."""
+    wanted, views = [], shots.Panel.views
+
+    def seen_views(self, *args):
+        wanted.append(keys := views(self, *args))
+        return [dict(key) for key in keys]
+    monkeypatch.setattr(shots.Panel, "views", seen_views)
+    for size in ((900, 600), (2200, 1100)):
+        wanted.clear()
+        plan = make([{"camera": camera, "look": [[100, 500], [500, 500], [900, 500]], "impact": [500, 500]}], [(0, "ann", 5.0)] * 4, size=size).plan
+        assert len(plan) > 2 and [[key["t"] for key in keys] for keys in wanted] == [[key.t for key in shot.camera] for shot in plan]

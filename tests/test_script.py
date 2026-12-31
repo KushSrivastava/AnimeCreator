@@ -113,3 +113,21 @@ def test_the_stages_run_again_only_for_changes(make):
     both(project)
     assert stages.run(project, "cast").status == "skipped" and stages.run(project, "script").status == "skipped"
     assert isinstance(cast.STAGE, Stage)
+
+
+def test_what_is_not_spoken_is_told(make):
+    """Nothing disappears without a word: an unread balloon, a drawn sigh, a doubtful reading, a sign that may be a cry."""
+    texts = [text("t_1", "n_0", 0, "Hi Bo!"), text("t_2", "n_0", 1, ""), text("t_3", "n_0", 2, "*Sigh*"), text("t_4", "n_0", 3, "!!"), text("t_5", "n_0", 4, "Hxllq tbere", sure=False),
+             text("t_6", "n_1", 5, "Help me!", "sign", sure=False), text("t_7", "n_1", 6, "1945...")]
+    project = make(texts, reader="none")
+    assert both(project).status == "done"
+    made = project.read("script")
+    assert [line["id"] for line in made["lines"]] == ["l_1", "l_5"]
+    told = {id for id in ("t_1", "t_2", "t_3", "t_4", "t_5", "t_6", "t_7") if any(id in problem for problem in made["problems"])}
+    assert told == {"t_2", "t_3", "t_5", "t_6", "t_7"}, made["problems"]
+
+
+def test_what_a_reader_has_looked_at_is_not_doubted_again(make):
+    project = make([text("t_1", "n_0", 0, "Hxllo", sure=False), text("t_2", "n_1", 1, "Bakery", "sign", sure=False)],
+                   {"cast": PEOPLE, "texts": [{"id": "t_1", "kind": "speech", "speaker": "ann", "english": "Hello"}, {"id": "t_2", "kind": "sign"}]})
+    assert both(project).status == "done" and project.read("script")["problems"] == []

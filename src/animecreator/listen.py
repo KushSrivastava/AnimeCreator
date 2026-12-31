@@ -3,6 +3,7 @@ import re
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
@@ -13,8 +14,9 @@ from animecreator.sound import voice
 
 MODEL = ("listen", "listen_config", "listen_tokens", "listen_words")
 LONGEST = 28.0                                          # seconds. Whisper hears 30 at once
-SOUNDS = {"uh", "um", "ah", "oh", "hm", "hmm", "mm", "mmm", "huh", "er", "pff", "pfff", "pfft", "aah", "ooh"}      # no words, and written in many ways
-NUMBERS = dict(zip("0 1 2 3 4 5 6 7 8 9 10 11 12".split(), "zero one two three four five six seven eight nine ten eleven twelve".split()))
+SOUNDS = {"uh", "um", "ah", "oh", "hm", "hmm", "mm", "mmm", "huh", "er", "pff", "pfff", "pfft", "aah", "ooh", "hum"}      # no words, and written in many ways
+SAME_WORDS = {"okay": "ok"}
+NUMBERS = SAME_WORDS | dict(zip("0 1 2 3 4 5 6 7 8 9 10 11 12".split(), "zero one two three four five six seven eight nine ten eleven twelve".split()))
 
 
 @dataclass(frozen=True)
@@ -90,9 +92,11 @@ def judge(lines: list[dict], heard: list[dict], again: list[dict] = (), silent: 
             why = "silent"
         elif rate > 0.2 and language != "en" and sure > 0.6:
             why = f"not English ({language})"
-        elif written and rate > 0.6 and len(written) > 1:
+        elif len(written) > 3 and rate > 0.2:
+            why = "more than a fifth of the words are heard differently"
+        elif len(written) in (2, 3) and rate > 0.6 or len(written) == 1 and count and SequenceMatcher(None, written[0], "".join(best)).ratio() < 0.5:
             why = "something else is heard"
-        elif rate > 0.2 or count and len(written) <= 3:
+        elif count:
             why = "heard differently"
         if why:
             failed.append({"id": line["id"], "why": why, "written": line["say"], "heard": " ".join(best), "wer": round(rate, 2)})

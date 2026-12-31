@@ -332,6 +332,7 @@ class Script(Strict):
     beats: list[Beat]
     lines: list[Line]
     silent: list[str] = []                              # balloons without letters, such as "!!"
+    problems: list[str] = []                            # lettering that is not spoken or was hard to read, for a person to look at
 
 
 # ---- the plan

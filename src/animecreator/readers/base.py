@@ -27,12 +27,12 @@ def config() -> dict:
 
 def secret(name: str) -> str:
     """A key from the environment or from .env. It is used in a header and never printed, saved or put into an address."""
-    if os.environ.get(name):
-        return os.environ[name]
+    if os.environ.get(name, "").strip():
+        return os.environ[name].strip()
     path = ROOT / ".env"
     if not path.exists():
         return ""
-    found = re.search(rf"^\s*{name}\s*=\s*(\S+)\s*$", path.read_text(encoding="utf-8"), re.MULTILINE)
+    found = re.search(rf"^\s*{name}\s*=\s*(\S+)\s*$", path.read_text(encoding="utf-8-sig"), re.MULTILINE)
     return found[1].strip("'\"") if found else ""
 
 
@@ -138,6 +138,8 @@ class Hosted(Reader):
                                retry=error.code >= 500) from None
             except (urllib.error.URLError, TimeoutError, OSError) as error:
                 raise AppError("offline", f"{self.name} cannot be reached: {hide(str(error))}.", "Check the internet connection, or go on without a reader.", retry=True) from None
+            except Exception as error:  # noqa: BLE001 - such an error can hold the headers, and with them the key
+                raise AppError("reader_failed", f"{self.name} could not be asked ({type(error).__name__}).", f"Check {self.key_name or 'the address'} and config/readers.toml.") from None
         raise Waiting(f"quota_used: {self.name} is too busy. Go on later.")
 
 

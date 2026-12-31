@@ -1,4 +1,6 @@
 """Art: lettering goes, figures come loose, and everything else stays exactly as it was drawn."""
+from types import SimpleNamespace
+
 import cv2
 import numpy as np
 import pytest
@@ -71,6 +73,34 @@ def test_a_long_thin_tail_goes_completely():
     assert (done.mask[changed] > 0).mean() > 0.99
 
 
+@pytest.mark.parametrize("way", [(0, 1), (0, -1), (1, 1)])
+def test_a_tail_behind_the_outline_goes_too(way):
+    """Many programs draw the balloon over its tail, so a line lies between them."""
+    plain = scene()
+    picture, middle = plain.copy(), (400, 250)
+    root = np.array([middle[0] + 90 * way[0], middle[1] + 62 * way[1]])
+    tail = np.array([root - (16, 0), root + (16, 0), root + (50 * way[0], 90 * way[1])])
+    cv2.fillPoly(picture, [tail], (255, 255, 255))
+    cv2.polylines(picture, [tail], True, (0, 0, 0), 2)
+    cv2.ellipse(picture, middle, (150, 70), 0, 0, 360, (255, 255, 255), -1)
+    cv2.ellipse(picture, middle, (150, 70), 0, 0, 360, (0, 0, 0), 4)
+    cv2.putText(picture, "HELLO", (325, 262), cv2.FONT_HERSHEY_DUPLEX, 1.6, (0, 0, 0), 3, cv2.LINE_AA)
+    done = clean.run(picture, [clean.Area([320, 215, 485, 270], [[320, 215, 485, 270]], [250, 180, 550, 320], "speech")], paint)
+    changed = np.abs(picture.astype(int) - plain).max(axis=2) > 12
+    assert (done.mask[changed] > 0).mean() > 0.995
+
+
+def test_a_white_thing_beside_a_balloon_stays():
+    """A shirt or a cloud of the same white has no point that leads away from the balloon."""
+    picture = scene()
+    cv2.rectangle(picture, (330, 300), (470, 480), (255, 255, 255), -1)
+    cv2.ellipse(picture, (400, 250), (150, 70), 0, 0, 360, (255, 255, 255), -1)
+    cv2.ellipse(picture, (400, 250), (150, 70), 0, 0, 360, (0, 0, 0), 4)
+    cv2.putText(picture, "HELLO", (325, 262), cv2.FONT_HERSHEY_DUPLEX, 1.6, (0, 0, 0), 3, cv2.LINE_AA)
+    done = clean.run(picture, [clean.Area([320, 215, 485, 270], [[320, 215, 485, 270]], [250, 180, 550, 320], "speech")], paint)
+    assert (done.mask[345:480] == 0).all()
+
+
 def test_no_ghost_of_a_balloon_stays_in_a_smooth_sky():
     """Painting models get the tone a little wrong. In a smooth sky the eye sees that at once, as the outline of a balloon that is gone."""
     y, x = np.mgrid[0:500, 0:900]
@@ -125,7 +155,6 @@ def test_a_drawn_sound_that_sticks_out_of_its_panel_comes_back_whole(tmp_path):
 
 
 def test_a_reader_can_correct_where_lettering_is(tmp_path):
-    from types import SimpleNamespace
     from animecreator.art import stage
     images.write(tmp_path / "pages/01.png", scene())
     files.write_json(tmp_path / "read.json", {"pages": [{"id": "p_1", "file": "pages/01.png"}], "panels": [{"id": "n_1", "page": "p_1", "bbox": [100, 100, 600, 300]}],
@@ -456,3 +485,29 @@ def test_a_real_panel_is_cleaned_and_cut(tmp_path):
     assert not changed.any()
     left = Reader().read(plate, [TextArea((214, 5, 674, 145), "bubble", 1.0)], "en")
     assert not any(len(found.text) > 2 and found.confidence > 0.5 for found in left), left
+
+
+def test_a_tiny_figure_does_not_stop_the_film(tmp_path):
+    build(tmp_path, scene(1000, 562), [Figure(who="bee", box=(500, 500, 530, 530), motion="talk", layer="soft"), Figure(who="ant", box=(100, 500, 500, 540), motion="talk", layer="soft")], None)
+    about = files.read_json(tmp_path / "n_1/about.json")
+    assert any("bee" in left for left in about["left_out"]) and "bee" not in about["soft"]
+
+
+@pytest.mark.parametrize("who", ["?", "..\\escaped", "../escaped", "a:b", "Red Dragon"])
+def test_a_name_never_leaves_the_folder_of_its_panel(tmp_path, who):
+    build(tmp_path, scene(1000, 562), [Figure(who=who, box=(200, 200, 800, 800), motion="talk", layer="soft")], None)
+    assert not [path for path in tmp_path.rglob("*escaped*") if path.parent != tmp_path / "n_1"]
+    layers_made = files.read_json(tmp_path / "n_1/layers.json")["layers"]
+    assert len(layers_made) == 2 and (tmp_path / "n_1" / layers_made[1]["png"]).parent == tmp_path / "n_1" and (tmp_path / "n_1" / layers_made[1]["png"]).exists()
+
+
+def test_large_balloons_are_told_and_do_not_stop_the_film(tmp_path, monkeypatch):
+    from animecreator.art import stage
+    build(tmp_path, scene(), [], None)
+    (tmp_path / "art").mkdir()
+    (tmp_path / "n_1").rename(tmp_path / "art/n_1")
+    about = tmp_path / "art/n_1/about.json"
+    files.write_json(about, {**files.read_json(about), "lettering": 0.44})
+    monkeypatch.setattr(stage, "panel_jobs", lambda project: [{"id": "n_1", "out": str(tmp_path / "art/n_1")}])
+    assert stage.check(None) == []
+    assert any("n_1" in said and "44%" in said for said in stage.told(SimpleNamespace(folder=tmp_path)))

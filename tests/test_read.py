@@ -98,6 +98,19 @@ def test_a_sound_word_on_the_picture_is_a_sound_and_in_a_balloon_it_is_spoken():
     assert stage._kind(page, drawn, read, "en", 60.0)[0] == "speech"
 
 
+@pytest.mark.parametrize("text, confidence, balloon, kept", [
+    ("• •", 0.76, False, False), ("4", 0.26, False, False), ("oo", 0.4, False, False),              # two dots for eyes
+    ("• •", 0.76, True, True), ("4", 0.26, True, True), ("4", 0.95, False, True), ("!!", 0.4, False, True), ("NO", 0.9, False, True), ("", 0.0, False, True)])
+def test_the_eyes_of_a_face_are_no_lettering(text, confidence, balloon, kept):
+    """The painting model would take them away. Only a drawn balloon proves that there must be words."""
+    box = (100, 100, 200, 140)
+    area = detect.TextArea(box, "bubble", 0.5, (80, 80, 220, 160) if balloon else None)
+    detector = type("Detector", (), {"run": lambda self, page: [area]})()
+    reader = type("Reader", (), {"read": lambda self, page, areas, lang: [ocr.OcrText(text, confidence, [box], 40.0)]})()
+    found = stage.texts(np.full((400, 600, 3), 200, np.uint8), [(0, 0, 600, 400)], detector, reader, "en")
+    assert len(found) == kept
+
+
 @pytest.mark.models
 def test_an_unsure_reading_is_kept_and_marked(machine):
     page, truth = synth.page("ltr_grid", "en", 1)

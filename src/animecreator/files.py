@@ -39,7 +39,7 @@ def write_json(path: Path, data) -> None:
 def read_json(path: Path):
     for attempt in range(20):
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            return json.loads(path.read_text(encoding="utf-8-sig"))         # PowerShell puts a mark before the text
         except PermissionError:  # someone is swapping the file in right now
             if attempt == 19:
                 raise

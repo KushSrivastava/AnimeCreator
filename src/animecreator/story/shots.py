@@ -18,6 +18,8 @@ BEFORE, BETWEEN, AFTER = 0.20, 0.18, 0.30               # seconds around the lin
 MOST, MOST_WITH_ACTION, SHORTEST = 7.0, 5.0, 1.5        # seconds of speech in one shot
 WORDLESS = (1.6, 4.0)
 NARROWEST = 900                                         # pixels of the art across the picture. Less gets blurred at 1920
+CLOSER = 1.5                                            # small panels: so much closer than the whole. Two cuts of 1.22 always fit in, so every cut can show another view
+LONG = 1.2                                              # a picture that is so much longer than the view is seen from end to end
 ASPECT = 16 / 9
 FAMILY = {"hit": ("explosion", "impact", "crash", "pop", "thunder", "glass", "splash"), "move": ("whoosh", "wind")}
 
@@ -83,7 +85,7 @@ def _grouped(items: list[Item], lead: float, heads: dict, view: float) -> list[l
 class Panel:
     """One panel on its way to one or more shots."""
 
-    def __init__(self, project, panel: dict, note: PanelNote, beat: dict, items: list[Item], number: int):
+    def __init__(self, project, panel: dict, note: PanelNote, beat: dict, items: list[Item], number: int, direction: str = "ltr"):
         self.note, self.beat, self.number, self.id = note, beat, number, panel["id"]
         self.place = canvas.of(panel, note)
         folder = project.folder / "art" / panel["id"]
@@ -93,7 +95,7 @@ class Panel:
         self.people, self.drawn = layers.names(note.figures), {layer["id"]: layer["box"] for layer in self.art["layers"] if layer["role"] == "front"}
         self.w, self.h = self.place.width, self.place.height
         self.widest = min(self.w, self.h * ASPECT)
-        self.narrowest = min(NARROWEST, self.widest)
+        self.narrowest = min(NARROWEST, self.widest / CLOSER)
         self.looks = [self.place.point(*spot) for spot in note.look]
         self.heads = {}
         for name, figure in self.people:
@@ -101,6 +103,9 @@ class Panel:
                 self.heads.setdefault(figure.who, self.place.point(*figure.head))
         self.lead = motions.lead(note, self.loose)
         self.items = items
+        self.axis, self.backwards = (1, False) if self.widest == self.w else (0, direction == "rtl")
+        self.length = (self.w / self.widest, self.h / (self.widest / ASPECT))[self.axis]        # in views
+        self.far = self.length > LONG and note.camera == "auto" and not (note.look or self.heads or self.lead or note.impact)
         self.strikes = bool(note.impact) and any(figure.motion == "strike" and name in self.loose for name, figure in self.people)
 
     # ---- views: (x, y, width)
@@ -133,6 +138,8 @@ class Panel:
         groups = _grouped(self.items, max(BEFORE, self.lead), self.heads, self.widest)
         result = [Draft(group) for group in groups]
         if not groups:
+            if self.far:
+                return [Draft([], "path") for _ in range(min(4, math.ceil((self.length - 1) / 2.2)))]
             if self.lead or note.impact:
                 return [Draft([], "action")]
             if len(self.looks) >= 3 and note.camera != "hold":
@@ -180,6 +187,8 @@ class Panel:
         if draft.kind == "impact":
             x, y, w = self.spot(self.place.point(*note.impact), 0.42)
             return _keys((0, self.fit(x, y, 1.03 * w)), (0.62, self.fit(x, y, w)), (0.98, self.fit(x, y, 1.2 * w), "out"), (seconds, self.fit(x, y, 1.23 * w)))
+        if self.far:
+            return self._along(number, count, seconds)
         if draft.look is not None:
             start = self.spot(draft.look, 0.52)
             start = self._other(start, before)
@@ -220,18 +229,29 @@ class Panel:
     def _closer(self, view: tuple, part: float) -> tuple:
         """A slow move in, or out where the view cannot get any closer."""
         x, y, w = view
-        return self.fit(x, y, part * w if part * w >= 0.94 * self.narrowest and part * w > 800 else w / part) if w / part <= self.widest or part * w >= 0.94 * self.narrowest else self.fit(x + 0.05 * w, y, w)
+        return self.fit(x, y, part * w if part * w >= 0.94 * self.narrowest else w / part) if w / part <= self.widest or part * w >= 0.94 * self.narrowest else self.fit(x + 0.05 * w, y, w)
 
     def _other(self, view: tuple, before: tuple | None) -> tuple:
         """A cut inside a panel needs a view that clearly differs, or it looks like a mistake."""
         if before is None or _differ(before, view):
             return view
         x, y, w = view
-        for width, dx in ((0.76 * before[2], 0), (1.3 * before[2], 0), (0.62 * self.widest, 0), (self.widest, 0), (w, 0.3), (w, -0.3), (0.8 * w, 0.35), (0.8 * w, -0.35)):
+        for width, dx in ((0.76 * before[2], 0), (1.3 * before[2], 0), (0.62 * self.widest, 0), (self.widest, 0), (self.narrowest, 0), (w, 0.3), (w, -0.3), (0.8 * w, 0.35), (0.8 * w, -0.35)):
             other = self.fit(x + dx * width, y, width)
             if _differ(before, other):
                 return other
         return view
+
+    def _along(self, number: int, count: int, seconds: float) -> list[dict]:
+        """Nobody said what matters in a long picture, so its shots go from one end to the other."""
+        w = self.widest if number % 2 == 0 else self.widest / 1.3
+
+        def at(part: float) -> tuple:
+            part = 1 - part if self.backwards else part
+            half = (w / 2, w / ASPECT / 2)[self.axis]
+            place = half + part * ((self.w, self.h)[self.axis] - 2 * half)
+            return self.fit(*((self.w / 2, place) if self.axis else (place, self.h / 2)), w)
+        return _keys((0, at(number / count)), (seconds, at((number + 1) / count)))
 
     def _opening(self, looks: list, speakers: list, seconds: float, count: int) -> list[dict]:
         """First the place, then the person."""
@@ -280,7 +300,7 @@ class Panel:
         fighter = next(figure for name, figure in self.people if figure.motion == "strike" and name in self.loose)
         x0, y0, x1, y1 = self.place.box(fighter.box)
         x, y = self.place.point(*fighter.head) if fighter.head else ((x0 + x1) / 2, (y0 + y1) / 2)
-        close, hit = self.fit(x, y + 40, max(NARROWEST, 0.4 * self.widest)), motions.HIT
+        close, hit = self.fit(x, y + 40, max(self.narrowest, 0.4 * self.widest)), motions.HIT
         rest = self.heads.get(speakers[0]) if speakers else (self.w / 2, self.h / 2)
         return _keys((0, close), (hit - 0.08, self.fit(close[0], close[1], 0.92 * close[2]), "in"), (hit + 0.09, self.fit(close[0], close[1], 0.92 * close[2]), "linear"), (hit + 0.42, self.whole(), "out"),
                      (seconds, self.whole(rest[0], rest[1], 0.88)))
@@ -293,7 +313,7 @@ def _keys(*stops) -> list[dict]:
             continue
         result.append({"t": round(t, 3), "x": round(view[0], 1), "y": round(view[1], 1), "w": round(view[2], 1), "ease": ease[0] if ease else "in_out"})
     if len(result) > 1 and all(abs(result[0][key] - result[-1][key]) < 1 for key in "xyw"):
-        result[-1]["w"] = round(max(800.0, 0.97 * result[-1]["w"]), 1)          # there is always a little life in the camera
+        result[-1]["w"] = round(0.97 * result[-1]["w"], 1)          # there is always a little life in the camera
     return result
 
 
@@ -341,7 +361,11 @@ def _made(panel: Panel, scene: dict, fade: bool) -> list[dict]:
         lines = [(item, round(t, 3)) for item, t in starts if not item.word]
         words = [(item, t) for item, t in starts if item.word]
         after = seconds - lines[-1][1] if lines else 0.0
-        keys = panel.with_words(panel.views(draft, number, len(drafts), seconds, before), words, before, draft.kind in ("action", "impact"))
+        keys = panel.views(draft, number, len(drafts), seconds, before)
+        views = [(key["x"], key["y"], key["w"]) for key in keys]
+        if before and not _differ(before, views[0]):    # a move that was asked for begins where the shot before ended
+            keys = _keys((0, panel._other(views[0], before)), *((key["t"], view, key["ease"]) for key, view in zip(keys[1:], views[1:])))
+        keys = panel.with_words(keys, words, before, draft.kind in ("action", "impact"))
         before = (keys[-1]["x"], keys[-1]["y"], keys[-1]["w"])
         said = [motions.Said(item.speaker, t, item.seconds + item.since, item.mouth, item.emotion) for item, t in lines]
         shot_seed = 10 * panel.number + number + 1
@@ -385,12 +409,12 @@ def _items(project) -> dict[str, list[Item]]:
 def run(project) -> None:
     reading, script, items = stages.effective(project, "reading"), stages.effective(project, "script"), _items(project)
     notes, beats = {note["id"]: note for note in reading["panels"]}, {panel: beat for beat in script["beats"] for panel in beat["panels"]}
-    scenes, plan, before = {scene["id"]: scene for scene in script["scenes"]}, [], None
-    for number, panel in enumerate(sorted(stages.effective(project, "read")["panels"], key=lambda panel: panel["order"]), 1):
+    scenes, plan, before, read = {scene["id"]: scene for scene in script["scenes"]}, [], None, stages.effective(project, "read")
+    for number, panel in enumerate(sorted(read["panels"], key=lambda panel: panel["order"]), 1):
         beat = beats[panel["id"]]
         scene = scenes[beat["scene"]]
         fade = before is not None and before["id"] != scene["id"] and before["time"] != scene["time"]
-        plan += _made(Panel(project, panel, PanelNote(**notes[panel["id"]]), beat, items.get(beat["id"], []), number), scene, fade)
+        plan += _made(Panel(project, panel, PanelNote(**notes[panel["id"]]), beat, items.get(beat["id"], []), number, read["direction"]), scene, fade)
         before = scene
     shots = [Planned(**{**shot, "number": number}) for number, shot in enumerate(plan, 1)]
     for shot in shots:
@@ -428,4 +452,4 @@ def check(project) -> list[str]:
     return validate([Planned(**shot) for shot in stages.effective(project, "shots")["shots"]], project)
 
 
-STAGE = Stage("shots", 3, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)
+STAGE = Stage("shots", 4, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)

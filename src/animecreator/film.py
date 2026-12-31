@@ -19,19 +19,34 @@ SHOWN = 5                                               # so many problems of th
 def _say(name: str, result: stages.StageResult) -> None:
     long = f"{result.seconds:.0f} s" if result.seconds else ""
     print(f"  {name:<8} {DOES[name]:<28} {result.status:<10} {long}", flush=True)
+    if result.note:
+        print(f"    {result.note}", flush=True)
     if result.error:
         print(f"\n{result.error['message']}\n{result.error['next_step']}".rstrip(), flush=True)
+
+
+def _told(project, name: str) -> tuple[list[str], str]:
+    """What a person should know after a stage, and the file with the rest of it."""
+    if name == "read":
+        return read.told(project), "read.json"
+    if name == "cast" and (project.folder / "reading.json").exists():
+        return files.read_json(project.folder / "reading.json")["problems"], "reading.json"
+    if name == "script":
+        return script.told(project), "script.json"
+    if name == "art" and (project.folder / "art").exists():
+        return art.told(project), "out/report.json"
+    return [], ""
 
 
 def one(project, name: str, force: bool = False) -> int:
     result = stages.run(project, name, force)
     _say(name, result)
-    if name == "cast" and result.status in ("done", "skipped"):
-        found = files.read_json(project.folder / "reading.json")["problems"] if (project.folder / "reading.json").exists() else []
+    if result.status in ("done", "skipped"):
+        found, place = _told(project, name)
         for problem in found[:SHOWN]:
             print(f"    {problem}", flush=True)
         if len(found) > SHOWN:
-            print(f"    and {len(found) - SHOWN} more in {project.folder / 'reading.json'}", flush=True)
+            print(f"    and {len(found) - SHOWN} more in {project.folder / place}", flush=True)
     return {"failed": FAILED, "waiting": WAITING}.get(result.status, OK)
 
 
@@ -49,10 +64,15 @@ def make(project, yes: bool = False) -> int:
         for stage in ORDER[:ORDER.index(animate.STAGE)]:
             if code := one(project, stage.name):
                 return code
+        if problems := shots.check(project):            # a correction of the plan is not a new input of its stage
+            print(f"\nThe shot plan does not work: {'; '.join(problems[:SHOWN])}.\nCorrect it in {project.folder / 'edits' / 'shots.json'} and run the command again.", flush=True)
+            return FAILED
         times = timeline.of(project)
         if not yes:
             print(f"\nThe plan is ready: {len(times.shots)} shots, {len(times.lines())} lines, {int(times.seconds // 60)}:{int(times.seconds % 60):02} minutes.\nRead the lines in {project.folder / 'script.json'} and the shots in "
-                  f"{project.folder / 'shots.yaml'}.\nIf they are right, go on with: ac run {project.id} --yes{' --draft' if animate.is_draft(project) else ''}", flush=True)
+                  f"{project.folder / 'shots.yaml'}.\nWrite changes into {project.folder / 'edits'}, because these two files are made again: script.json there with "
+                  '{"lines": {"<id>": {"text_en": "..."}}}, or shots.json with {"shots": {"<id>": {"tier": "C"}}}.'
+                  f"\nIf they are right, go on with: ac run {project.id} --yes{' --draft' if animate.is_draft(project) else ''}", flush=True)
             return WAITING
         for attempt in range(AGAIN + 1):
             for stage in ORDER[ORDER.index(animate.STAGE):]:

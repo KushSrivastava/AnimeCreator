@@ -55,6 +55,8 @@ def toy(home, monkeypatch):
         return project.answers.get(name, [stages.StageResult("done", 1.0)]).pop(0) if project.answers.get(name) else stages.StageResult("done", 1.0)
     project.answers = {}
     monkeypatch.setattr(stages, "run", run)
+    monkeypatch.setattr(film.shots, "check", lambda project: project.plan_problems)
+    project.plan_problems = []
     monkeypatch.setattr(film.timeline, "of", lambda project: SimpleNamespace(shots=[1, 2], lines=lambda: [1], seconds=65))
     return project, ran
 
@@ -133,3 +135,40 @@ def test_doctor_says_what_is_missing_and_shows_no_key(monkeypatch, capsys):
     said = capsys.readouterr().out
     assert "very-secret" not in said and "gemini yes" in said
     assert doctor.run()["Blender"][0] == "missing" and doctor.run()["FFmpeg"][0] == "ok"
+
+
+def test_the_plan_stop_says_where_corrections_go(toy, capsys):
+    project, _ = toy
+    film.make(project)
+    said = capsys.readouterr().out
+    assert str(project.folder / "edits") in said and "script.json" in said and "shots.json" in said
+
+
+@pytest.mark.parametrize("asked, read, said", [("auto", "ltr", "left to right"), ("auto", "rtl", "right to left"), ("rtl", "rtl", ""), ("auto", "strip", "")])
+def test_an_assumed_reading_direction_is_told(toy, capsys, asked, read, said):
+    project, _ = toy
+    project.settings["direction"] = asked
+    files.write_json(project.folder / "read.json", {"direction": read, "panels": [], "texts": []})
+    film.make(project)
+    out = capsys.readouterr().out
+    assert (said in out and "--direction" in out) if said else "--direction" not in out
+
+
+def test_a_correction_that_spoils_the_plan_is_found_before_anything_is_drawn(toy, capsys):
+    project, ran = toy
+    project.plan_problems = ["sh_1: seconds is 1.00, but line l_1 ends at 3.20"]
+    assert film.make(project, yes=True) == film.FAILED and "animate" not in ran
+    said = capsys.readouterr().out
+    assert "sh_1" in said and "edits" in said
+
+
+def test_a_page_that_was_replaced_is_noticed_when_the_project_is_opened(home):
+    source = pages(home / "comic")
+    project = projects.create(source, "own")
+    before = projects.load(project.id).settings["source_digest"]
+    assert before == project.settings["source_digest"]
+    from PIL import Image
+    Image.new("RGB", (300, 300), "red").save(sorted(source.glob("*"))[0])
+    assert projects.load(project.id).settings["source_digest"] != before
+    source.rename(home / "moved")
+    assert projects.load(project.id).settings["source_digest"] == before, "the pages were taken in already, so the project still works"

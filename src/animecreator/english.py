@@ -7,6 +7,8 @@ from animecreator.errors import AppError
 from animecreator.schema import ENGLISH_VOICE, Line, Term
 
 _PASS = object()
+# *sigh* describes a sound that the voices cannot make. Other words between stars are only stressed.
+SOUND = re.compile(r"\*\s*(?:(?:deep|heavy|big)\s+)?(?:sigh|gasp|cough|sniff|sniffle|gulp|sob|pant|yawn|groan|moan|chuckle|giggle|snicker|laugh|hic|hiccup|burp|snore|ahem|shiver|shudder|wheeze|whimper)(?:s|ing)?\s*\*", re.IGNORECASE)
 
 
 def _is_latin(letter: str) -> bool:
@@ -46,13 +48,16 @@ def approve(line: Line, glossary: list[Term], voice: str, speed: float = 1.0, pi
         raise AppError("voice_not_english", f"'{voice}' is not an English voice.", "Choose one that starts with af_, am_, bf_ or bm_.")
     say = speakable(line.say or line.text_en, glossary)
     for text in (line.text_en, say):
-        check(text)
+        try:
+            check(text)
+        except AppError as error:
+            raise AppError(error.code, f"Line {line.id} ('{line.text_en}'): {error.message}", error.next_step) from None
     return SpokenLine(line.id, line.speaker, line.text_en, say, voice, line.emotion, speed, pitch, _PASS)
 
 
 def speakable(text: str, glossary: list[Term]) -> str:
     """Lettering as a person would say it: no capitals for loudness, no stars, no quotes, hesitation as a sound."""
-    say = re.sub(r"\*[^*]*\*|[“”\"«»„~_#]", " ", text).replace("…", "...").replace("’", "'")
+    say = re.sub(r"[*“”\"«»„~_#]", " ", SOUND.sub(" ", text)).replace("…", "...").replace("’", "'")
     say = re.sub(r"^[\s.,]+", "", say)                      # dots before a line are a pause, and the voice makes a sound of them
     letters = [c for c in say if c.isalpha()]
     if sum(c.isupper() for c in letters) > 0.75 * len(letters) and len(letters) > 4:

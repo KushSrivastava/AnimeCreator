@@ -84,7 +84,7 @@ def find(page: np.ndarray, direction: str) -> list[Panel]:
     if not boxes:
         return whole
     found = []
-    for i in order.sort(boxes, direction):
+    for i in order.sort(boxes, direction, (columns, rows)):
         x0, y0, x1, y1 = boxes[i]
         found.append(Panel((round(x0 / columns * wide), round(y0 / rows * high), round(x1 / columns * wide), round(y1 / rows * high)),
                            _open_edge(gutter, boxes[i])))

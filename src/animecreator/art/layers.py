@@ -1,4 +1,5 @@
 """The layers of a panel: `layers.json` and one PNG for each layer."""
+import re
 from pathlib import Path
 
 import cv2
@@ -38,11 +39,15 @@ ROOM = 18                                               # so far around a loose 
 IN_PLACE = {"still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "laugh", "shout", "sway"}      # small movements
 
 
+TAKEN = {"plate", "changed", "fire", "con", "nul", "aux", "prn"}         # other pictures of a panel, and names that Windows does not allow
+
+
 def names(figures: list) -> list[tuple]:
     """(layer name, figure) from far to near. A second figure of the same kind gets a number."""
     found = {}
     for figure in sorted(figures, key=lambda figure: -DEPTH[figure.depth]):
-        found[next(n for n in (figure.who, *(f"{figure.who}_{i}" for i in range(2, 99))) if n not in {*found, "plate"})] = figure
+        who = re.sub(r"[^\w-]+", "_", figure.who).strip("_") or "figure"          # it becomes the name of a file
+        found[next(n for n in (who, *(f"{who}_{i}" for i in range(2, 999))) if n not in found and n.lower() not in TAKEN)] = figure
     return list(found.items())
 
 
@@ -76,14 +81,23 @@ def build(job: dict, paint, find) -> None:
             cuts.append((name, DEPTH[figure.depth], alpha))
             about["cut"][name] = how_good
         elif figure.motion in IN_PLACE or figure.layer == "soft":
-            softs.append((name, _patch(size, box, alpha)))
-            about["soft"][name] = how_good
+            patch = _patch(size, box, alpha)
+            if (patch > 0.5).any():
+                softs.append((name, patch))
+                about["soft"][name] = how_good
+            else:
+                about["left_out"].append(f"{name}: too small to move by itself")
         else:
             about["left_out"].append(f"{name}: the cut-out is not good enough to let it {figure.motion} ({how_good})")
     for number, (name, depth, alpha) in enumerate(cuts):                # what is nearer covers what is farther
         for _, _, nearer in cuts[number + 1:]:
             alpha = alpha * (1 - cv2.erode(nearer, images.disc(3)))
         cuts[number] = (name, depth, alpha)
+    for name, _, alpha in cuts:
+        if not (alpha > 0.5).any():
+            del about["cut"][name]
+            about["left_out"].append(f"{name}: hidden behind others")
+    cuts = [cut for cut in cuts if cut[0] in about["cut"]]
 
     plate, back = picture, BEHIND if cuts else 0.0
     if cuts:

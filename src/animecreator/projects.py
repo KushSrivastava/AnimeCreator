@@ -74,4 +74,8 @@ def load(name: str | Path) -> Project:
     if not (folder / "project.json").exists():
         known = sorted(path.parent.name for path in home().glob("*/project.json"))
         raise AppError("project_missing", f"There is no project '{name}'.", f"Projects: {', '.join(known) or 'none yet'}.")
-    return Project(folder.resolve(), _checked(files.read_json(folder / "project.json")))
+    settings = _checked(files.read_json(folder / "project.json"))
+    source = Path(settings["source"])
+    if source.exists():                                 # a page may have been replaced since
+        settings["source_digest"] = files.digest(source)
+    return Project(folder.resolve(), settings)

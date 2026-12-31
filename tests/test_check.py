@@ -58,8 +58,29 @@ def test_a_film_in_another_language_is_found():
 
 
 def test_one_wrong_word_is_listed_but_does_not_stop_the_film():
-    report = listen.judge(LINES, heard("Swamp dragons are famous for their docile nature", "Peppa wait for the at the old bridge"))
-    assert not report.bad and [line["id"] for line in report.failed_lines] == ["l_2"] and report.wer == pytest.approx(2 / 16)
+    report = listen.judge(LINES, heard("Swamp dragons are famous for their docile nature", "Peppa wait for me at the old bridge"))
+    assert not report.bad and [line["id"] for line in report.failed_lines] == ["l_2"] and report.wer == pytest.approx(1 / 16)
+
+
+def test_a_line_with_many_wrong_words_is_not_good():
+    report = listen.judge(LINES, heard("Swamp dragons are famous for their docile nature", "Pepper wave from me at an old bridge"))
+    assert [line["id"] for line in report.bad] == ["l_2"]
+
+
+@pytest.mark.parametrize("written, said, good", [("Yes.", "no", False), ("Ok.", "Okay", True), ("Cayenne!", "Kayen", True), ("Hmm... For the Lightning Dragon...", "Hum, for the lightning dragon", True)])
+def test_short_lines_are_judged_by_their_sound(written, said, good):
+    line = [{"id": "l_1", "start": 0.0, "end": 1.0, "say": written}]
+    words = [[f" {word}", i / 10, i / 10 + 0.1] for i, word in enumerate(said.split())]
+    assert (listen.judge(line, [{"start": 0.0, "end": 1.2, "language": "en", "sure": 0.9, "words": words}]).bad == []) == good
+
+
+def test_a_part_that_may_be_another_language_is_not_called_good(monkeypatch, tmp_path):
+    report = listen.ListenReport("de", 0.0, [], [{"start": 0.0, "end": 5.0, "language": "de", "sure": 0.55}])
+    monkeypatch.setattr(check, "spoken", lambda project: LINES)
+    monkeypatch.setattr(check.stages, "effective", lambda project, name: {"lines": []})
+    monkeypatch.setattr(check.listen, "run", lambda wav, lines: report)
+    found = check._voices(SimpleNamespace(folder=tmp_path), {})
+    assert found.status == "unchecked" and "de" in found.problems[0]
 
 
 def test_a_line_that_was_heard_better_alone_counts_so():

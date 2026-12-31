@@ -11,10 +11,13 @@ from animecreator import contact, edit, files, images, listen, stages, timeline
 from animecreator.animate import clips
 from animecreator.animate import stage as animate
 from animecreator.art import canvas, layers
+from animecreator.art import stage as art
 from animecreator.errors import AppError
+from animecreator.read import stage as read
 from animecreator.schema import PanelNote
 from animecreator.sound import mix, voice
 from animecreator.stages import Stage
+from animecreator.story import script as lines_
 from animecreator.story import shots as plan
 
 FPS = timeline.FPS
@@ -114,7 +117,10 @@ def _voices(project, seen) -> Finding:
     problems = [f"line {line['id']} is not in the film" for line in script if not line["cut"] and line["id"] not in {spoken["id"] for spoken in lines}]
     problems += [f"line {line['id']} ('{line['written'][:40]}'): {line['why']}" + (f", '{line['heard'][:40]}'" if line["heard"] else "") for line in heard.bad]
     seen["listened"] = heard
-    return Finding("voices", "failed" if problems else "ok", problems, {"language": heard.language, "wer": heard.wer, "lines": len(lines), "lines_with_a_wrong_word": len(heard.failed_lines), "parts": heard.parts})
+    status = "failed" if problems else "ok"
+    if not problems and heard.language != "en":         # not sure enough to blame a line, and not good either
+        status, problems = "unchecked", [f"a part of the voices may not be English ({heard.language})"]
+    return Finding("voices", status, problems, {"language": heard.language, "wer": heard.wer, "lines": len(lines), "lines_with_a_wrong_word": len(heard.failed_lines), "parts": heard.parts})
 
 
 def subtitles(path: Path) -> list[tuple[float, float, str]]:
@@ -270,7 +276,7 @@ def run(project) -> Report:
 
 def _notes(project, seen) -> list[str]:
     made = animate.made(project)
-    notes = list(project.read("reading").get("problems", []))
+    notes = [*read.told(project), *project.read("reading").get("problems", []), *lines_.told(project), *art.told(project)]
     notes += [f"shot {id} was planned for tier {made[id]['planned']} and made in tier {made[id]['tier']}: {made[id]['why']}" for id in animate.dropped(project)]
     if "listened" in seen:
         notes += [f"line {line['id']}: written '{line['written']}', heard '{line['heard']}'" for line in seen["listened"].failed_lines if line not in seen["listened"].bad]
@@ -286,5 +292,5 @@ def check(project) -> list[str] | None:
     return problems or (None if any(finding["status"] == "unchecked" for finding in report["checks"]) else [])
 
 
-STAGE = Stage("check", 1, inputs=("edit.json", "out/<film>.mp4", "audio/voices.wav", "mix.json", "shots.yaml", "art", "script.json", "voice.json", "read.json", "reading.json"), outputs=("out/report.json", "out/contact.jpg"),
+STAGE = Stage("check", 2, inputs=("edit.json", "out/<film>.mp4", "audio/voices.wav", "mix.json", "shots.yaml", "art", "script.json", "voice.json", "read.json", "reading.json"), outputs=("out/report.json", "out/contact.jpg"),
               run=run, check=check, settings=("draft",))

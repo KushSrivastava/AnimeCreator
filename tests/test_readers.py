@@ -8,9 +8,10 @@ import numpy as np
 import pytest
 from pydantic import BaseModel
 
-from animecreator import images
+from animecreator import files, images
 from animecreator.errors import AppError
 from animecreator.readers import base, gemini, handoff, ollama, openrouter
+from animecreator.schema import Story
 from animecreator.stages import Waiting
 
 KEY = "secret-key-123"
@@ -195,7 +196,11 @@ def test_an_old_answer_does_not_fit_a_new_question(setup, tmp_path):
     assert reader.ask("read-1", setup[1], Answer, {"texts": ["t_1"]}).name == "Ann"
     with pytest.raises(Waiting):
         reader.ask("read-1", setup[1], Answer, {"texts": ["t_2"]})
-    assert (tmp_path / "ask/read-1.answer.old.json").exists(), "a person's work is moved aside, not deleted"
+    (tmp_path / "ask/read-1.answer.json").write_text('{"name": "Bo"}', encoding="utf-8")
+    with pytest.raises(Waiting):
+        reader.ask("read-1", setup[1], Answer, {"texts": ["t_3"]})
+    kept = [json.loads(path.read_text(encoding="utf-8"))["name"] for path in sorted((tmp_path / "ask").glob("read-1.answer.old-*.json"))]
+    assert kept == ["Ann", "Bo"], "a person's work is moved aside, and never overwritten"
 
 
 def test_a_wrong_answer_file_names_the_field(setup, tmp_path):
@@ -206,3 +211,47 @@ def test_a_wrong_answer_file_names_the_field(setup, tmp_path):
     with pytest.raises(AppError) as error:
         reader.ask("read-1", setup[1], Answer, {})
     assert error.value.code == "bad_answer" and "name" in error.value.message
+
+
+def story(tmp_path, page, texts: dict, task="story-1"):
+    """Ask for a story about these texts (id -> words) of panel n_1."""
+    return handoff.Handoff(tmp_path).ask(task, page, Story, {"panels": [{"number": 1, "id": "n_1", "page": "p_1", "size": [10, 10]}],
+                                                             "texts": [{"id": id, "panel": "n_1", "kind": "speech", "source_text": words, "source_lang": "en"} for id, words in texts.items()]})
+
+
+def test_a_corrected_text_keeps_the_rest_of_the_answer(setup, tmp_path):
+    """One corrected letter must not cost an evening of work: only the new text is asked for."""
+    with pytest.raises(Waiting):
+        story(tmp_path, setup[1], {"t_1": "Hello", "t_2": "Bye"})
+    ann = {"id": "ann", "name": "Ann", "age": "young", "gender": "female"}
+    files.write_json(tmp_path / "ask/story-1.answer.json", {"cast": [ann], "panels": [{"id": "n_1", "place": "kitchen"}],
+                                                            "texts": [{"id": "t_1", "kind": "speech", "speaker": "ann", "emotion": "happy"}, {"id": "t_2", "kind": "speech", "speaker": "ann"}]})
+    assert len(story(tmp_path, setup[1], {"t_1": "Hello", "t_2": "Bye"}).texts) == 2
+    with pytest.raises(Waiting) as asked:
+        story(tmp_path, setup[1], {"t_1": "Hello", "t_2": "Bye now"})
+    question = files.read_json(tmp_path / "ask/story-1.json")
+    assert "t_2" in str(asked.value) and [note["id"] for note in question["known"]["texts"]] == ["t_1"] and question["open"] == ["t_2"]
+    files.write_json(tmp_path / "ask/story-1.answer.json", {"texts": [{"id": "t_2", "kind": "speech", "speaker": "ann", "emotion": "sad"}]})
+    whole = story(tmp_path, setup[1], {"t_1": "Hello", "t_2": "Bye now"})
+    assert {(note.id, note.emotion) for note in whole.texts} == {("t_1", "happy"), ("t_2", "sad")}
+    assert whole.panels[0].place == "kitchen" and [person.id for person in whole.cast] == ["ann"]
+    assert len(story(tmp_path, setup[1], {"t_1": "Hello"}).texts) == 1, "one text less needs no new answer"
+
+
+def test_an_answer_moves_with_its_page_to_another_question(setup, tmp_path):
+    with pytest.raises(Waiting):
+        story(tmp_path, setup[1], {"t_1": "Hello"})
+    files.write_json(tmp_path / "ask/story-1.answer.json", {"texts": [{"id": "t_1", "kind": "speech", "speaker": "x"}], "panels": [{"id": "n_1"}]})
+    assert story(tmp_path, setup[1], {"t_1": "Hello"}, task="story-2").texts[0].speaker == "x"
+
+
+def test_a_key_with_a_line_break_works(monkeypatch):
+    monkeypatch.setenv("SOME_TEST_KEY", KEY + "\n")
+    assert base.secret("SOME_TEST_KEY") == KEY
+
+
+def test_no_error_shows_the_key(setup, monkeypatch):
+    monkeypatch.setattr(base, "secret", lambda name: "bad\nkey")
+    with pytest.raises(AppError) as error:
+        gemini.Gemini().ask("read", setup[1], Answer, {})
+    assert "key" not in error.value.message.split("reached", 1)[-1]

@@ -74,3 +74,18 @@ def test_the_test_comic_has_its_16_panels():
         picture = cv2.imdecode(np.fromfile(HERE / "pages/ep14/en" / page["file"], np.uint8), cv2.IMREAD_REDUCED_COLOR_2)
         half = [{"bbox": [v / 2 for v in panel["bbox"]]} for panel in page["panels"]]
         agree(panels.find(picture, "ltr"), half)
+
+
+def grid(x, y, gap=20, w=300, h=400):
+    """The four panels of one page."""
+    return [(x + (w + gap) * i, y + (h + gap) * j, x + (w + gap) * i + w, y + (h + gap) * j + h) for j in range(2) for i in range(2)]
+
+
+def test_two_pages_side_by_side_are_read_one_after_the_other():
+    left, right = grid(60, 60), grid(800, 60)                   # 120 pixels between the pages, 20 between panels
+    assert order.sort(left + right, "ltr", (1480, 940)) == [0, 1, 2, 3, 4, 5, 6, 7]
+    assert order.sort(left + right, "rtl", (1480, 940)) == [5, 4, 7, 6, 1, 0, 3, 2]
+
+
+def test_a_wide_page_with_even_gutters_is_one_page():
+    assert order.sort(grid(20, 20, w=600), "ltr", (1260, 860)) == [0, 1, 2, 3]

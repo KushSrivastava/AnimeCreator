@@ -14,6 +14,9 @@ FRAME_MB, SECOND_MB, SPARE_MB = {True: 2.8, False: 6.3}, 4, 700        # uncompr
 NOT_ITS_FAULT = {"low_memory", "busy", "disk_full"}                   # the simpler renderer would not help
 
 
+SIMPLER = [Path(fallback.__file__), fallback.VENDOR / "render.py"]
+
+
 def planned(project) -> list[Planned]:
     return [Planned(**shot) for shot in stages.effective(project, "shots")["shots"]]
 
@@ -63,8 +66,8 @@ def ready(project, shot: Planned) -> tuple[Shot, ShotArt]:
 
 def _stamp(shot: Shot, art: ShotArt, tier: str, draft: bool) -> str:
     """Everything that the picture depends on. The code of the renderers counts too."""
-    code = blender.SCRIPTS if tier != "C" else Path(fallback.__file__)
-    return files.digest(shot.model_dump(mode="json"), art.model_dump(mode="json"), tier, draft, code, *[layer.png for layer in art.layers], *blender._pictures(shot.params))
+    code = [blender.SCRIPTS] if tier != "C" else SIMPLER
+    return files.digest(shot.model_dump(mode="json"), art.model_dump(mode="json"), tier, draft, *code, *[layer.png for layer in art.layers], *blender._pictures(shot.params))
 
 
 def _is_finished(project, shot: Planned, stamp: str, draft: bool) -> bool:
@@ -149,4 +152,4 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("animate", 1, inputs=("shots.yaml", "art"), outputs=("clips",), run=run, check=check, settings=("draft",))
+STAGE = Stage("animate", 1, inputs=("shots.yaml", "art"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, *SIMPLER))

@@ -31,16 +31,29 @@ def _spelling(source: str, text: str, terms: list[Term]) -> list[str]:
 def run(project) -> None:
     read, reading = stages.effective(project, "read"), stages.effective(project, "reading")
     terms = [Term(**{key: value for key, value in term.items() if key != "id"}) for term in stages.effective(project, "glossary")["terms"]]
-    texts, lines, silent, open_ = {t["id"]: t for t in read["texts"]}, [], [], []
+    texts, lines, silent, open_, problems = {t["id"]: t for t in read["texts"]}, [], [], [], []
     scenes, beats = _scenes(reading["panels"])
     for note in reading["texts"]:
         text = texts[note["id"]]
+        guessed = reading["reader"] == "none" and not text.get("sure", True) and any(c.isalpha() for c in text["source_text"])
         if note["kind"] not in VOICED:
+            if guessed and note["kind"] == "sign":
+                problems.append(f"{note['id']} '{text['source_text']}' was taken for a sign and is not spoken.")
             continue
         words = note["english"] or (text["source_text"] if text["source_lang"] == "en" else "")
         if not any(c.isalpha() for c in words or text["source_text"]):
             silent.append(note["id"])
+            if not text["source_text"].strip():
+                problems.append(f"Nothing could be read in the balloon {note['id']}, so it is not spoken.")
+            elif any(c.isdigit() for c in words or text["source_text"]):
+                problems.append(f"{note['id']} '{words or text['source_text']}' has only numbers, so it is not spoken. Write it in words to hear it.")
             continue
+        if words and not any(c.isalpha() for c in english.speakable(words, [])):
+            silent.append(note["id"])
+            problems.append(f"{note['id']} '{words}' is a sound that the voices cannot make, so it is not heard.")
+            continue
+        if guessed and not note["english"]:
+            problems.append(f"{note['id']} was hard to read: '{text['source_text']}'.")
         try:
             english.check(words)
         except AppError:
@@ -55,7 +68,12 @@ def run(project) -> None:
     if open_:
         raise Waiting(f"Lines that need a person: {'; '.join(open_)}. Write them into {project.folder / 'edits/reading.json'} as "
                       '{"texts": {"<id>": {"english": "..."}}}.')
-    files.write_json(project.folder / "script.json", Script(scenes=scenes, beats=beats, lines=lines, silent=silent).model_dump(mode="json"))
+    files.write_json(project.folder / "script.json", Script(scenes=scenes, beats=beats, lines=lines, silent=silent, problems=problems).model_dump(mode="json"))
+
+
+def told(project) -> list[str]:
+    """What a person should look at before the voices speak. Corrections go into edits/reading.json."""
+    return project.read("script").get("problems", []) if (project.folder / "script.json").exists() else []
 
 
 def check(project) -> list[str]:
@@ -66,4 +84,4 @@ def check(project) -> list[str]:
     return [f"{id} is in no line" for id in voiced - set(spoken)] + [f"{id} is in {count} lines" for id, count in spoken.items() if count > 1 or id not in voiced]
 
 
-STAGE = Stage("script", 1, inputs=("read.json", "reading.json", "cast.json", "glossary.json"), outputs=("script.json",), run=run, check=check)
+STAGE = Stage("script", 2, inputs=("read.json", "reading.json", "cast.json", "glossary.json"), outputs=("script.json",), run=run, check=check)

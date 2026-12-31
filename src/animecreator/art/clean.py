@@ -104,6 +104,15 @@ def lettering(picture: np.ndarray, area: Area, areas: list = ()) -> np.ndarray:
     return _letters(picture, area)
 
 
+def _is_tail(piece: np.ndarray, balloon: np.ndarray) -> bool:
+    """A tail begins at its balloon and gets narrower away from it. `piece` and `balloon` are masks of 0 and 1."""
+    if piece.sum() > 0.15 * balloon.sum():
+        return False
+    away = cv2.distanceTransform(1 - balloon, cv2.DIST_L2, 5)[piece > 0]
+    near, far = away.min(), away.max()
+    return near < 14 and far - near > 6 and (away > near + 0.6 * (far - near)).sum() < 0.6 * (away < near + 0.4 * (far - near)).sum()
+
+
 def _balloon(picture: np.ndarray, area: Area, areas: list) -> np.ndarray | None:
     """The area of one colour around the letters, with everything it encloses and with its outline."""
     shape = picture.shape[:2]
@@ -130,6 +139,11 @@ def _balloon(picture: np.ndarray, area: Area, areas: list) -> np.ndarray | None:
     if names:
         shapes = cv2.findContours(np.isin(labels, names).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
         cv2.drawContours(region, shapes, -1, 255, -1)
+        balloon = (region > 0).astype(np.uint8)
+        beside = np.unique(labels[(cv2.dilate(region, images.disc(14)) > 0) & (region == 0)])
+        for i in beside[(beside > 0) & (stats[beside, cv2.CC_STAT_AREA] > 30)]:
+            if _is_tail(piece := (labels == i).astype(np.uint8), balloon):       # the outline of the balloon lies between them
+                region[piece > 0] = 255
     s, t, u, v = area.text
     held = region[max(0, round(t) - b):round(v) - b, max(0, round(s) - a):round(u) - a]
     if not names or not held.size or held.mean() < 0.8 * 255:           # the colour runs into the picture, as with a white balloon before a white sky

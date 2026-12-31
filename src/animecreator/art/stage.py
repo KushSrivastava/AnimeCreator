@@ -10,8 +10,8 @@ from animecreator import files, images, jobs, models, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
-VERSION, LARGEST = 6, 900                               # pixels that the painting model sees at once
-MOST_CHANGED = 0.35                                     # of a panel. Larger balloons leave too little of the drawing
+VERSION, LARGEST = 7, 900                               # pixels that the painting model sees at once
+MOST_CHANGED = 0.35                                     # of a panel. With larger balloons a person should know that much of the picture is painted
 
 
 class Painter:
@@ -120,12 +120,16 @@ def _is_ready(job: dict) -> bool:
 def check(project) -> list[str]:
     problems = []
     for job in panel_jobs(project):
-        art, about = layers.load(Path(job["out"])), files.read_json(Path(job["out"], "about.json"))
+        art = layers.load(Path(job["out"]))
         if art.layers[0].role != "plate":
             problems.append(f"panel {job['id']} has no background")
-        if about["lettering"] > MOST_CHANGED:
-            problems.append(f"in panel {job['id']} lettering covers {about['lettering']:.0%} of the drawing")
     return problems
+
+
+def told(project) -> list[str]:
+    """What is good to know about the art, though nothing is wrong."""
+    found = {path.parent.name: files.read_json(path).get("lettering", 0) for path in sorted((project.folder / "art").glob("*/about.json"))}
+    return [f"In panel {id} lettering covered {part:.0%} of the drawing, so that much of it is painted." for id, part in found.items() if part > MOST_CHANGED]
 
 
 STAGE = Stage("art", VERSION, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)

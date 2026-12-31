@@ -165,3 +165,26 @@ def test_a_file_missing_from_a_result_folder_is_made_again(project, monkeypatch)
     (project.folder / "clips/2.txt").unlink()
     assert stages.status(project)["clips"].status == "stale"
     assert stages.run(project, "clips").status == "done" and (project.folder / "clips/2.txt").exists()
+
+
+def test_a_result_that_was_changed_by_hand_is_kept_beside_the_new_one(project, ran):
+    both(project)
+    files.write_json(project.folder / "script.json", {"line": "my own words"})
+    result = stages.run(project, "script")
+    assert result.status == "done" and "script.changed" in result.note and "edits" in result.note
+    kept = list(project.folder.glob("script.changed*.json"))
+    assert len(kept) == 1 and files.read_json(kept[0]) == {"line": "my own words"}
+    files.write_json(project.folder / "script.json", {"line": "again"})
+    stages.run(project, "script")
+    assert len(list(project.folder.glob("script.changed*.json"))) == 2, "an older copy is never overwritten"
+    assert both(project) == ["skipped", "skipped"]
+
+
+def test_new_code_of_a_stage_makes_it_run_again(project, monkeypatch, tmp_path):
+    code, ran = tmp_path / "template.py", []
+    code.write_text("one")
+    monkeypatch.setattr(stages, "STAGES", {"draw": Stage("draw", 1, inputs=("pages.json",), outputs=("out.json",), code=(code,),
+                                                         run=lambda p: (ran.append(1), files.write_json(p.folder / "out.json", 1)), check=lambda p: [])})
+    assert [stages.run(project, "draw").status for _ in range(2)] == ["done", "skipped"]
+    code.write_text("two")
+    assert stages.status(project)["draw"].status == "stale" and stages.run(project, "draw").status == "done"

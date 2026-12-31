@@ -74,3 +74,14 @@ def test_a_person_can_correct_how_one_line_is_spoken():
     assert (spoken.text, spoken.say) == ("... It's a plant!", "It's a plant")
     with pytest.raises(AppError):
         english.approve(line.model_copy(update={"say": "ドン"}), [], "bf_emma")
+
+
+@pytest.mark.parametrize("text, say", [("This is *really* bad.", "This is really bad."), ("*Hello*", "Hello"), ("No... *GASP* not you", "No... not you"), ("In 1945...", "In 1945...")])
+def test_words_between_stars_are_said_and_only_sounds_are_not(text, say):
+    assert approve(text).say == say
+
+
+def test_a_line_that_cannot_be_said_is_named():
+    with pytest.raises(AppError) as error:
+        approve("*sigh*")
+    assert "l_1" in error.value.message

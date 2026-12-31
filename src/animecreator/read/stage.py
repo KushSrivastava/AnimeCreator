@@ -58,8 +58,10 @@ def texts(page: np.ndarray, boxes: list, detector, reader, lang: str, direction:
     inside = [[] for _ in boxes]
     for area, r in zip(areas, read):
         if not re.search(r"[^\W_]|[!?！？…]", r.text):
-            if area.kind == "free":                     # specks and drawn lines. An empty bubble is kept, a person can fill it
+            if area.kind == "free" or r.text and not area.bubble:        # specks, drawn lines, dots for eyes. An empty bubble is kept, a person can fill it
                 continue
+        elif not area.bubble and r.confidence < 0.5 and len(re.findall(r"\w", r.text)) <= 2 and re.search(r"\w", r.text):
+            continue                                    # eyes again, read as "4" or "oo"
         middle = (area.bbox[0] + area.bbox[2]) / 2, (area.bbox[1] + area.bbox[3]) / 2
         away = lambda b: max(b[0] - middle[0], 0, middle[0] - b[2]) + max(b[1] - middle[1], 0, middle[1] - b[3])  # noqa: E731
         inside[min(range(len(boxes)), key=lambda i: away(boxes[i]))].append((area, r))
@@ -134,5 +136,15 @@ def run(project) -> None:
     files.write_json(project.folder / "read.json", Read(**found).model_dump(mode="json"))
 
 
-STAGE = Stage("read", 1, inputs=("pages.json", "pages"), outputs=("read.json",), run=run, check=lambda project: [],
+def told(project) -> list[str]:
+    """The direction is only a guess from the language. English manga often keep their pages from right to left."""
+    path = project.folder / "read.json"
+    way = files.read_json(path)["direction"] if path.exists() and project.settings.get("direction") == "auto" else ""
+    if way not in ("ltr", "rtl"):
+        return []
+    now, other = ("left to right", "rtl") if way == "ltr" else ("right to left", "ltr")
+    return [f"The panels are read from {now}. If that is wrong: ac make \"{project.settings['source']}\" --direction {other}"]
+
+
+STAGE = Stage("read", 2, inputs=("pages.json", "pages"), outputs=("read.json",), run=run, check=lambda project: [],
               settings=("source_lang", "direction"))

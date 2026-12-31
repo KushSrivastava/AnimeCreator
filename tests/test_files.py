@@ -61,3 +61,8 @@ def test_digest_of_a_folder_sees_every_file(tmp_path):
     (folder / "sub" / "2.png").write_bytes(b"2")
     assert files.digest(folder) != before
     assert files.digest(tmp_path / "missing") == files.digest(tmp_path / "also missing")
+
+
+def test_a_file_saved_by_powershell_can_be_read(tmp_path):
+    (tmp_path / "a.json").write_text('{"a": 1}', encoding="utf-8-sig")
+    assert files.read_json(tmp_path / "a.json") == {"a": 1}
