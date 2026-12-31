@@ -10,7 +10,7 @@ from animecreator import files, images, jobs, models, stages
 from animecreator.art import layers
 from animecreator.stages import Stage
 
-VERSION, LARGEST = 3, 900                               # pixels that the painting model sees at once
+VERSION, LARGEST = 6, 900                               # pixels that the painting model sees at once
 MOST_CHANGED = 0.35                                     # of a panel. Larger balloons leave too little of the drawing
 
 
@@ -128,4 +128,4 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("art", 1, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)
+STAGE = Stage("art", VERSION, inputs=("read.json", "reading.json", "pages"), outputs=("art",), run=run, check=check)

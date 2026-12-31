@@ -153,6 +153,14 @@ def test_a_drawn_sound_word_is_heard_and_appears_then(make):
     assert sound.at <= grown <= sound.at + 0.2 and keys[0]["sx"] < 0.01
 
 
+def test_a_drawn_sound_word_is_seen_whole(make):
+    for camera in ("auto", "push", "hold"):
+        project = make([{"camera": camera, "figures": [person("ann", 1500 // 2.2)]}], [(0, "ann", 1.5)], words=[(0, "BOOM")])
+        shot = next(shot for shot in project.plan if any(sound.kind == "impact" for sound in shot.sounds))
+        for key in shot.camera:
+            assert key.x - key.w / 2 <= 100 and key.x + key.w / 2 >= 400 and key.y - key.w * 9 / 32 <= 20, (camera, key)
+
+
 def test_every_shot_can_be_rendered(make):
     motions = PanelNote.model_fields["figures"].annotation.__args__[0].model_fields["motion"].annotation.__args__
     air = [["snow"], ["rain"], ["embers", "fire"], ["dust"], ["smoke", "wind"]]

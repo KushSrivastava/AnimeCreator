@@ -28,6 +28,7 @@ MARGIN = 0.12                                           # plates go on, mirrored
 CUT = 0.06                                              # and other layers where the panel cuts them off, by this part of its width
 PLATE = 1.12                                            # the renderer keeps pictures as wide as the film, times its zoom, times this
 OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
+LIP, CHIN = -0.5, 0.72                                  # a mouth closes towards its upper lip, and the drawing below this line does not move
 LINE, SLIT = 0.1, 0.02                                  # what is left of the height of a closed mouth, and of the white of a closed eye
 LASH = 0.16                                             # the upper part of an eye that keeps its thickness: the line of the lid
 
@@ -279,8 +280,10 @@ def _face(layer: Layer, picture: np.ndarray, mouth: dict | None, eyes: list[dict
     def here(part):                                     # from pixels of the art to pixels of this picture
         return {**part, "x": (part["x"] - layer.box[0]) * size, "y": (part["y"] - layer.box[1]) * size, "w": part["w"] * size, "h": part["h"] * size}
     result = picture.copy()
-    if mouth and mouth.get("drawn") != "closed":
-        _squeeze(result, here(mouth), OPEN[said], -0.2)
+    if mouth and "skin" in mouth:
+        _close(result, mouth, layer.box, size, OPEN[said])
+    elif mouth and mouth.get("drawn") != "closed":
+        _squeeze(result, here(mouth), OPEN[said], LIP, below=CHIN)
     elif mouth and OPEN[said]:
         _open_mouth(result, here(mouth), OPEN[said])
     for eye in eyes:
@@ -288,25 +291,44 @@ def _face(layer: Layer, picture: np.ndarray, mouth: dict | None, eyes: list[dict
     return result
 
 
-def _squeeze(picture: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0) -> None:
+def _squeeze(picture: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0, below: float = 1.06) -> None:
     """Close a mouth or an eye by pressing the paper together around it. `keep` is the height that stays: -0.5 top, 0.5 bottom."""
     if opening >= 1:
         return
     k, lid = left + (1 - left) * opening, part["h"] * lash
-    inner, outer, pivot = part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep
+    inner, outer, end, pivot = part["h"] * 0.56, part["h"] * 1.06, part["h"] * below, part["h"] * keep
     low = pivot + (inner - pivot) * k
     top = low - k * (2 * inner - lid)
     x0, x1 = max(0, int(part["x"] - 0.95 * part["w"])), min(picture.shape[1], math.ceil(part["x"] + 0.95 * part["w"]) + 1)
-    y0, y1 = max(0, int(part["y"] - outer)), min(picture.shape[0], math.ceil(part["y"] + outer) + 1)
+    y0, y1 = max(0, int(part["y"] - outer)), min(picture.shape[0], math.ceil(part["y"] + end) + 1)
     side = 1 - _soft(part["w"] * 0.55, part["w"] * 0.95, np.abs(np.arange(x0, x1) - part["x"]))
-    fine = np.linspace(-outer, outer, 400)
-    moved = np.interp(fine, [-outer, -inner, lid - inner, inner, outer], [-outer, top - lid, top, low, outer]) - fine
+    fine = np.linspace(-outer, end, 400)
+    moved = np.interp(fine, [-outer, -inner, lid - inner, inner, end], [-outer, top - lid, top, low, end]) - fine
     rows = np.arange(y0, y1) - part["y"]
     # A point moves by side * moved. That never changes the order of the points, so it can be turned around: where does each pixel come from?
     source = np.stack([np.interp(rows, fine + moved * s, fine, rows[0], rows[-1]) for s in side], 1) + part["y"]
-    source = np.where(np.abs(rows)[:, None] < outer, source, np.arange(y0, y1)[:, None]).astype(np.float32)
+    source = np.where(((rows > -outer) & (rows < end))[:, None], source, np.arange(y0, y1)[:, None]).astype(np.float32)
     columns = np.repeat(np.arange(x0, x1, dtype=np.float32)[None], y1 - y0, 0)
     picture[y0:y1, x0:x1] = cv2.remap(picture, columns, source, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def _close(picture: np.ndarray, part: dict, corner: tuple, size: float, opening: float) -> None:
+    """An open mouth on the skin that was painted under it. It closes column by column towards its own line, so its corners stay."""
+    if opening >= 1:
+        return
+    x0, y0, x1, y1 = (round((v - corner[i % 2]) * size) for i, v in enumerate(part["box"]))
+    wide, high = x1 - x0, y1 - y0
+    skin, lips = (cv2.resize(_read(Path(part[key])), (wide, high), interpolation=cv2.INTER_AREA if size < 1 else cv2.INTER_LINEAR) for key in ("skin", "lips" if opening > 0 else "line"))
+    if opening > 0:
+        middle = (np.interp(np.arange(wide), np.linspace(0, wide - 1, len(part["middle"])), part["middle"]) - part["box"][1]) * size
+        columns, rows = np.meshgrid(np.arange(wide, dtype=np.float32), np.arange(high, dtype=np.float32))
+        lips = cv2.remap(lips, columns, (middle + (rows - middle) / opening).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    a, b, c, d = max(0, x0), max(0, y0), min(picture.shape[1], x1), min(picture.shape[0], y1)
+    place = picture[b:d, a:c, :3].astype(np.float32)
+    for patch in (skin, lips):
+        patch = patch[b - y0:d - y0, a - x0:c - x0].astype(np.float32)
+        place += (patch[..., :3] - place) * patch[..., 3:] / 255
+    picture[b:d, a:c, :3] = place.round().clip(0, 255).astype(np.uint8)
 
 
 def _open_mouth(picture: np.ndarray, part: dict, opening: float) -> None:

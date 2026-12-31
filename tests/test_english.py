@@ -60,3 +60,9 @@ def test_lettering_is_turned_into_speech(text, say):
 def test_a_pronunciation_must_be_english_too():
     with pytest.raises(AppError):
         approve("Oni!", [Term(source="鬼", english="Oni", say="鬼", type="term")])
+
+def test_dots_before_a_line_are_not_spoken():
+    """The voice made a sound of them: '... I give up.' was heard as 'as I give up'."""
+    assert english.speakable("... I give up.", []) == "I give up."
+    assert english.speakable("…but Pepper, wait...", []) == "But Pepper, wait..."
+    assert english.speakable("Hmm... For the Lightning Dragon...", []) == "Hmm... For the Lightning Dragon..."

@@ -88,8 +88,9 @@ class Panel:
         self.place = canvas.of(panel, note)
         folder = project.folder / "art" / panel["id"]
         self.art, about = files.read_json(folder / "layers.json"), files.read_json(folder / "about.json")
+        self.mouths = about.get("mouths", {})
         self.loose, self.soft, self.known = set(about["cut"]), set(about["soft"]), {layer["id"] for layer in self.art["layers"]}
-        self.people = layers.names(note.figures)
+        self.people, self.drawn = layers.names(note.figures), {layer["id"]: layer["box"] for layer in self.art["layers"] if layer["role"] == "front"}
         self.w, self.h = self.place.width, self.place.height
         self.widest = min(self.w, self.h * ASPECT)
         self.narrowest = min(NARROWEST, self.widest)
@@ -198,6 +199,23 @@ class Panel:
             start = self.spot(looks[min(number, len(looks) - 1)], 0.62)
         start = self._other(self.fit(start[0], start[1], 1.04 * start[2]), before)
         return _keys((0, start), (seconds, self._closer(start, 0.93), "linear"))
+
+    def with_words(self, keys: list[dict], words: list[tuple], before: tuple | None, held: bool) -> list[dict]:
+        """A drawn sound word is seen whole while it is heard. `held`: the view must not change before the word."""
+        boxes = [(self.drawn[f"sfx_{item.id}"], t) for item, t in words if f"sfx_{item.id}" in self.drawn]
+        if not boxes:
+            return keys
+        x0, y0, x1, y1 = (pick(box[i] for box, _ in boxes) for i, pick in enumerate((min, min, max, max)))
+        start, stops = min(t for _, t in boxes), []
+        for key in keys:
+            x, y, w = view = key["x"], key["y"], key["w"]
+            if not held or key["t"] >= start:
+                w = min(self.widest, max(w, 1.08 * (x1 - x0), 1.08 * ASPECT * (y1 - y0)))
+                x = min(max(x, x1 + 0.03 * w - w / 2), x0 - 0.03 * w + w / 2)
+                y = min(max(y, y1 + 0.03 * w - w / ASPECT / 2), y0 - 0.03 * w + w / ASPECT / 2)
+                view = self.fit(x, y, w)
+            stops.append((key["t"], view, key["ease"]))
+        return keys if before and not _differ(before, stops[0][1]) else _keys(*stops)
 
     def _closer(self, view: tuple, part: float) -> tuple:
         """A slow move in, or out where the view cannot get any closer."""
@@ -323,12 +341,15 @@ def _made(panel: Panel, scene: dict, fade: bool) -> list[dict]:
         lines = [(item, round(t, 3)) for item, t in starts if not item.word]
         words = [(item, t) for item, t in starts if item.word]
         after = seconds - lines[-1][1] if lines else 0.0
-        keys = panel.views(draft, number, len(drafts), seconds, before)
+        keys = panel.with_words(panel.views(draft, number, len(drafts), seconds, before), words, before, draft.kind in ("action", "impact"))
         before = (keys[-1]["x"], keys[-1]["y"], keys[-1]["w"])
         said = [motions.Said(item.speaker, t, item.seconds + item.since, item.mouth, item.emotion) for item, t in lines]
         shot_seed = 10 * panel.number + number + 1
         acting = motions.direct(note, panel.place, panel.loose, panel.soft, motions.Moment(
             seconds, number == acting_shot, said, before, [(f"sfx_{item.id}", t) for item, t in words if f"sfx_{item.id}" in panel.known], shot_seed))
+        for name, wish in acting.cast.items():          # the skin and the lips that the art step made
+            if "mouth" in wish.get("points", {}):
+                wish["points"]["mouth"].update(panel.mouths.get(name, {}))
         rest = {name: round((keys[0][name] + keys[-1][name]) / 2, 1) for name in "xyw"}
         part, who = keys[-1]["w"] / panel.widest, next((item.speaker for item, _ in lines), "")
         action, last = note.action or "The picture is seen for a moment and stays as it was drawn.", number == len(drafts) - 1
@@ -407,4 +428,4 @@ def check(project) -> list[str]:
     return validate([Planned(**shot) for shot in stages.effective(project, "shots")["shots"]], project)
 
 
-STAGE = Stage("shots", 1, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)
+STAGE = Stage("shots", 3, inputs=("read.json", "reading.json", "script.json", "voice.json", "art"), outputs=("shots.yaml",), run=run, check=check)

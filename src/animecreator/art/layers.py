@@ -6,7 +6,7 @@ import numpy as np
 from pydantic import ValidationError
 
 from animecreator import files, images
-from animecreator.art import canvas, clean, cutout, extend
+from animecreator.art import canvas, clean, cutout, extend, mouth
 from animecreator.errors import AppError
 from animecreator.schema import Layer, PanelNote, ShotArt
 
@@ -33,6 +33,8 @@ def load(folder: Path) -> ShotArt:
 DEPTH = {"far": 0.22, "middle": 0.12, "near": 0.0, "front": -0.15}
 BEHIND = 0.32                                           # the background, as soon as something comes loose from it
 GOOD = 0.5                                              # a cut-out with a lower score is not used
+STEP = 1 / 255
+ROOM = 18                                               # so far around a loose figure the background is painted. Small strokes beside it go with the figure
 IN_PLACE = {"still", "talk", "sit", "sleep", "think", "lean", "tremble", "hover", "laugh", "shout", "sway"}      # small movements
 
 
@@ -58,7 +60,7 @@ def build(job: dict, paint, find) -> None:
     left, top = place.pad[:2]
     cleaned = clean.run(source, list(areas.values()), paint, [[(x - left, y - top) for x, y in (place.point(*p) for p in part)] for part in note.erase])
     picture = extend.by(cleaned.image, place.pad, paint).image
-    size, about = picture.shape[:2], {"cut": {}, "soft": {}, "left_out": [], "lettering": round(float((cleaned.mask > 0).mean()), 4), "pad": place.pad}
+    size, about = picture.shape[:2], {"cut": {}, "soft": {}, "left_out": [], "mouths": {}, "lettering": round(float((cleaned.mask > 0).mean()), 4), "pad": place.pad}
 
     cuts, softs = [], []
     for name, figure in names(note.figures):
@@ -85,7 +87,8 @@ def build(job: dict, paint, find) -> None:
 
     plate, back = picture, BEHIND if cuts else 0.0
     if cuts:
-        hole = cv2.dilate((np.max([alpha for _, _, alpha in cuts], axis=0) > 0.02).astype(np.uint8) * 255, images.disc(8))
+        hole = cv2.dilate((np.max([alpha for _, _, alpha in cuts], axis=0) > 0.02).astype(np.uint8) * 255, images.disc(ROOM))
+        hole |= _islands(hole)
         plate = clean.fill(picture, hole, paint).image
     folder.mkdir(parents=True, exist_ok=True)
     images.write(folder / "plate.png", plate)
@@ -93,9 +96,13 @@ def build(job: dict, paint, find) -> None:
     entries = [Layer(id="plate", png="plate.png", depth=back, box=(0, 0, size[1], size[0]), role="plate")]
     for name, alpha in softs:
         entries.append(_save(folder, name, plate.astype(np.float32), alpha, back, "cast"))      # without the figures that came loose
+    whole = plate.astype(np.float32)                    # what the picture is so far, layer over layer
+    nearest = np.argmin([cv2.distanceTransform((alpha <= 0.02).astype(np.uint8), cv2.DIST_L2, 5) for _, _, alpha in cuts[::-1]], axis=0) if cuts else None
     for number, (name, depth, alpha) in enumerate(cuts):
         others = np.max([a for i, (_, _, a) in enumerate(cuts) if i != number] or [np.zeros(size, np.float32)], axis=0)
-        entries.append(_save(folder, name, *_loose(picture, plate, alpha, others), depth, "cast"))
+        colour, alpha = _loose(picture, plate, whole, alpha, others, nearest == len(cuts) - 1 - number)
+        entries.append(_save(folder, name, colour, alpha, depth, "cast"))
+        whole = whole * (1 - alpha[..., None]) + colour * alpha[..., None]
     whole, behind = _around(page, source, cleaned.image, place) if any(a.kind == "sfx" for a in areas.values()) else (None, None)
     for id, area in areas.items():                      # a drawn sound comes back when it is heard
         if area.kind == "sfx":
@@ -106,6 +113,14 @@ def build(job: dict, paint, find) -> None:
             alpha = images.soft(10, 70, cv2.GaussianBlur(different, (0, 0), 0.7)).astype(np.float32) * limit * _ink(whole, behind, different * limit)
             if (alpha > 0.5).any():
                 entries.append(_save(folder, f"sfx_{id}", cutout.bleed(_unmix(whole, behind, alpha), alpha), alpha, -0.02, "front"))
+    for name, figure in names(note.figures):
+        if figure.mouth and figure.mouth.drawn == "open" and (name in about["cut"] or name in about["soft"]):
+            found = mouth.take(picture, *place.point(figure.mouth.x, figure.mouth.y), *place.size(figure.mouth.w, figure.mouth.h))
+            if found:
+                for key in ("skin", "lips", "line"):
+                    images.write(folder / f"{name}-{key}.png", found[key])
+                    found[key] = f"{name}-{key}.png"
+                about["mouths"][name] = found
     if "fire" in note.air:
         _fire(plate, folder / "fire.png")
     files.write_json(folder / "about.json", {**about, "stamp": job.get("stamp", "")})
@@ -171,19 +186,40 @@ def _patch(size: tuple, box: list, seen: np.ndarray | None) -> np.ndarray:
 
 def _unmix(picture: np.ndarray, behind: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     a = alpha[..., None]
-    return np.where(a > 0.03, (picture - (1 - a) * behind) / np.maximum(a, 0.03), picture).clip(0, 255).astype(np.float32)
+    return np.where(a > 0, (picture - (1 - a) * behind) / np.maximum(a, STEP / 2), picture).clip(0, 255).astype(np.float32)
 
 
-def _loose(picture: np.ndarray, plate: np.ndarray, alpha: np.ndarray, others: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Colours without the background in them. What differs from the background close to a figure is its own outline and goes along."""
+def _islands(hole: np.ndarray) -> np.ndarray:
+    """Small pieces of the old picture inside a hole, such as the sky between an arm and a body. They would stay as a spot in the painted background."""
+    _, labels, boxes, _ = cv2.connectedComponentsWithStats((hole == 0).astype(np.uint8), connectivity=4)
+    x, y, w, h, area = boxes.T
+    small = (x > 0) & (y > 0) & (x + w < hole.shape[1]) & (y + h < hole.shape[0]) & (area < 0.02 * hole.size)
+    small[0] = False                                    # the hole itself
+    return small[labels].astype(np.uint8) * 255
+
+
+def _least(picture: np.ndarray, behind: np.ndarray) -> np.ndarray:
+    """How solid a layer must be to turn one picture into the other, with some room so that its colours do not become extreme."""
+    away = picture.astype(np.float32) - behind
+    part = np.where(away > 0, away / np.maximum(255 - behind, 1), -away / np.maximum(behind, 1)).max(axis=2)
+    return np.where(np.abs(away).max(axis=2) > 0.5, 1.6 * part, 0).clip(0, 1)
+
+
+def _loose(picture: np.ndarray, plate: np.ndarray, behind: np.ndarray, alpha: np.ndarray, others: np.ndarray, own: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Colours without the background in them. What differs from the background close to a figure is its own outline and goes along.
+
+    In its place the layer gives the drawing exactly: where it is the nearest one (`own`), it also carries what the painting changed around it.
+    """
     around = cv2.GaussianBlur(cv2.dilate((alpha > 0.4) * np.uint8(255), images.disc(8)), (0, 0), 1.5) / 255.0
     different = cv2.GaussianBlur(cv2.absdiff(picture, plate).max(axis=2).astype(np.float32), (0, 0), 0.7)
-    alpha = np.maximum(alpha, images.soft(3, 45, different) * around * (1 - others)).astype(np.float32)
-    return cutout.bleed(_unmix(picture, plate, alpha), alpha), alpha
+    alpha = np.maximum(alpha, images.soft(3, 45, different) * around * (1 - others))
+    alpha = np.maximum(np.where(alpha > 0.02, alpha, 0), _least(picture, behind) * own)
+    alpha = (np.ceil(alpha / STEP - 1e-3) * STEP).clip(0, 1).astype(np.float32)          # as it is saved
+    return cutout.bleed(_unmix(picture, behind, alpha), alpha, 0).round().clip(0, 255), alpha
 
 
 def _save(folder: Path, name: str, colour: np.ndarray, alpha: np.ndarray, depth: float, role: str) -> Layer:
-    ys, xs = np.nonzero(alpha > 0.01)
+    ys, xs = np.nonzero(alpha > STEP / 2)
     x0, y0, x1, y1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(alpha.shape[1], xs.max() + 5), min(alpha.shape[0], ys.max() + 5)
     images.write(folder / f"{name}.png", np.dstack([colour, alpha * 255])[y0:y1, x0:x1].round().clip(0, 255).astype(np.uint8))
     return Layer(id=name, png=f"{name}.png", depth=depth, box=(int(x0), int(y0), int(x1), int(y1)), role=role)

@@ -3,15 +3,17 @@
     "mouth": {"x", "y", "w", "h", "drawn": "open" | "closed", "inside": "#5a1420", "ink": "#1c1418"}
     "eyes":  [{"x", "y", "w", "h"}, ...]
 
+An open mouth with "skin", "lips", "line" (three pictures), their "box" and "middle" (the line of the closed mouth) closes on painted skin instead.
 Only a mouth that was drawn closed gets a small new picture, for its inside, when it opens.
 """
 import bpy
 import numpy as np
 
-from common import linear, soft
+from common import linear, load, soft
 
 OPEN = {"open": 1.0, "half": 0.55, "closed": 0.0}
 LINE, SLIT = 0.1, 0.02               # how much of the height is left of a closed mouth, and of the white of a closed eye
+LIP, CHIN = -0.5, 0.72              # a mouth closes towards its upper lip, and the drawing below this line does not move
 LASH = 0.16                         # the upper part of an eye that keeps its thickness: the line of the lid
 
 
@@ -37,10 +39,11 @@ def eye_open(times: list, t: float) -> float:
     return 1.0
 
 
-def squeeze(points: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0) -> np.ndarray:
+def squeeze(points: np.ndarray, part: dict, opening: float, keep: float, left: float = LINE, lash: float = 0.0, below: float = 1.06) -> np.ndarray:
     """How far each point moves up or down when this part closes.
 
     `keep` is the height that stays put: -0.5 top, 0.5 bottom. `left` is what remains of it, `lash` the upper part that is not pressed.
+    Between the edge of the part and `below` the paper is stretched to fill the place.
     """
     if opening >= 1:
         return np.zeros(len(points))
@@ -48,10 +51,35 @@ def squeeze(points: np.ndarray, part: dict, opening: float, keep: float, left: f
     inner, outer, pivot, lid = part["h"] * 0.56, part["h"] * 1.06, part["h"] * keep, part["h"] * lash
     low = pivot + (inner - pivot) * k
     top = low - k * (2 * inner - lid)
-    y = points[:, 1] - part["y"]
-    new = np.interp(y, [-outer, -inner, lid - inner, inner, outer], [-outer, top - lid, top, low, outer])
+    y, end = points[:, 1] - part["y"], part["h"] * below
+    new = np.interp(y, [-outer, -inner, lid - inner, inner, end], [-outer, top - lid, top, low, end])
     side = 1 - soft(part["w"] * 0.55, part["w"] * 0.95, np.abs(points[:, 0] - part["x"]))
-    return np.where(np.abs(y) < outer, new - y, 0) * side
+    return np.where((y > -outer) & (y < end), new - y, 0) * side
+
+
+def rows(part: dict) -> list[float]:
+    """Where the paper changes its stretch. The grid needs a line there."""
+    return [part["y"] + part["h"] * at for at in (-1.06, -0.56, LASH - 0.56, 0.56, CHIN, 1.06)]
+
+
+class PaintedMouth:
+    """An open mouth on the skin that was painted under it. It closes column by column towards its own line, so its corners stay."""
+
+    def __init__(self, common, name: str, part: dict, depth: float):
+        self.common = common
+        self.points, faces, uv = common.grid(part["box"], 24, 24)
+        x0, _, x1, _ = part["box"]
+        self.middle = np.interp(self.points[:, 0], np.linspace(x0, x1, len(part["middle"])), part["middle"])
+        self.things = [common.mesh(f"{name} {key}", np.zeros((len(self.points), 3)), faces, common.material(f"{name} {key}", load(part[key])), uv, depth) for key in ("skin", "lips", "line")]
+
+    def show(self, move, opening: float) -> None:
+        for thing, seen in zip(self.things, (opening < 1, 0 < opening < 1, opening <= 0)):
+            thing.hide_render = not seen
+        if opening < 1:
+            closing = self.points.copy()
+            closing[:, 1] = self.middle + (closing[:, 1] - self.middle) * opening
+            for thing, points in zip(self.things, (self.points, closing, self.points)):
+                self.common.reshape(thing, move(points))
 
 
 class DrawnMouth:
@@ -92,4 +120,4 @@ class DrawnMouth:
             self.common.reshape(self.thing, move(points))
 
 
-__all__ = ["LASH", "SLIT", "DrawnMouth", "blink_times", "eye_open", "linear", "mouth_open", "squeeze"]
+__all__ = ["CHIN", "LASH", "LIP", "SLIT", "DrawnMouth", "PaintedMouth", "blink_times", "eye_open", "linear", "mouth_open", "rows", "squeeze"]

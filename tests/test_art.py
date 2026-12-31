@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from animecreator import files, images
-from animecreator.art import canvas, clean, cutout, extend, layers
+from animecreator.art import canvas, clean, cutout, extend, layers, mouth
 from animecreator.schema import Figure, PanelNote
 
 
@@ -255,6 +255,132 @@ def test_a_soft_patch_does_not_show_a_loose_figure_a_second_time(tmp_path):
     x0, y0 = (int(v) for v in patch.box[:2])
     middle = images.read(patch.png, cv2.IMREAD_UNCHANGED)[150 - y0:350 - y0, 580 - x0:620 - x0, :3].reshape(-1, 3)
     assert (np.abs(middle.astype(int) - (40, 60, 200)).max(axis=1) < 25).mean() < 0.05
+
+
+def put_together(art) -> np.ndarray:
+    """The layers over each other, in the way they are saved."""
+    both = images.read(art.layers[0].png).astype(float)
+    for layer in art.layers[1:]:
+        x0, y0, x1, y1 = (int(v) for v in layer.box)
+        cut = images.read(layer.png, cv2.IMREAD_UNCHANGED).astype(float)
+        part = cut[..., 3:] / 255
+        both[y0:y1, x0:x1] = both[y0:y1, x0:x1] * (1 - part) + cut[..., :3] * part
+    return both
+
+
+def poor_paint(picture, mask):
+    """A painting model never hits the old background exactly."""
+    wave = 14 * np.sin(np.arange(picture.shape[1]) / 9)[None, :, None] - 9
+    return np.where(mask[..., None] > 0, paint(picture, mask) + wave, picture).clip(0, 255).astype(np.uint8)
+
+
+def test_loose_figures_in_their_place_give_the_drawing_exactly(tmp_path):
+    """Also in the narrow ring around a figure, where the background is painted and the figure has already ended."""
+    picture = scene(1000, 562)
+    far, near = person(picture, 540, 150, (200, 80, 40)), person(picture, 660, 170)
+    seen = iter([far, near])
+
+    def find(part, box):
+        return cv2.GaussianBlur(next(seen), (0, 0), 1.5)[box[1]:box[3], box[0]:box[2]]
+    figures = [Figure(who=who, box=box, motion="run", depth=depth) for who, box, depth in (("bo", (440, 100, 640, 900), "far"), ("ann", (560, 120, 760, 900), "near"))]
+    art = build(tmp_path, picture, figures, find, poor_paint)
+    assert [layer.role for layer in art.layers] == ["plate", "cast", "cast"]
+    away = np.abs(put_together(art) - picture).max(axis=2)
+    assert away.max() <= 2, (away.max(), (away > 2).sum())
+
+
+def test_small_strokes_beside_a_figure_go_with_it(tmp_path):
+    """Shiver marks and loose hair. Left in the background, they made the painting model invent a thing where the figure had been."""
+    picture = scene(1000, 562)
+    mask = person(picture)
+    for y in (200, 240, 280):
+        cv2.line(picture, (665, y), (665, y + 14), (10, 10, 20), 3, cv2.LINE_AA)
+    art = build(tmp_path, picture, [note(motion="run")], lambda part, box: cv2.GaussianBlur(mask, (0, 0), 1)[box[1]:box[3], box[0]:box[2]])
+    assert images.read(art.layers[0].png)[195:300, 660:676].max(axis=2).min() > 45, "no dark stroke in the background"
+    assert np.abs(put_together(art) - picture).max() <= 2
+
+
+def test_no_island_of_the_old_picture_stays_in_the_painted_background(tmp_path):
+    """The bit of sky between an arm and a body would show as a spot as soon as the figure moves."""
+    picture = scene(1000, 562)
+    person(picture)
+    cv2.rectangle(picture, (585, 270), (615, 330), (255, 255, 255), -1)
+    body, gap = [(545, 160), (655, 160), (655, 740), (545, 740)], [(585, 480), (615, 480), (615, 587), (585, 587)]
+    art = build(tmp_path, picture, [note(motion="run", outline=[body], minus=[gap])], lambda part, box: 1 / 0)
+    middle = images.read(art.layers[0].png)[290:310, 595:605]
+    assert middle.min(axis=2).mean() < 225, "painted as well"
+    assert np.abs(put_together(art) - picture).max(axis=2)[270:330, 585:615].max() <= 2
+
+
+def laughing(picture, x=300, y=200, skin=(150, 190, 235)):
+    """A face with a slanting open mouth between nose and chin. Gives the shape of the mouth."""
+    cv2.circle(picture, (x, y - 20), 110, skin, -1, cv2.LINE_AA)
+    shape = np.zeros(picture.shape[:2], np.uint8)
+    cv2.ellipse(shape, (x, y), (42, 24), 25, 0, 360, 255, -1, cv2.LINE_AA)
+    picture[shape > 0] = (60, 40, 150)
+    cv2.ellipse(picture, (x, y), (42, 24), 25, 0, 360, (30, 20, 40), 4, cv2.LINE_AA)
+    for a, b in (((x - 12, y - 52), (x + 12, y - 44)), ((x - 50, y + 50), (x + 50, y + 56))):
+        cv2.rectangle(picture, a, b, (30, 20, 40), -1)
+    return shape
+
+
+def test_there_is_skin_under_an_open_mouth():
+    picture = scene(700, 450)
+    shape = laughing(picture)
+    found = mouth.take(picture, 300, 200, 78, 52)
+    x0, y0, x1, y1 = found["box"]
+    skin = found["skin"].astype(float)
+    whole = picture.astype(float)
+    part = skin[..., 3:] / 255
+    whole[y0:y1, x0:x1] = whole[y0:y1, x0:x1] * (1 - part) + skin[..., :3] * part
+    around = cv2.dilate(shape, images.disc(4)) > 0
+    assert np.abs(whole[around] - (150, 190, 235)).max() <= 12, "the whole mouth is gone, also where it is wider than its box"
+    beside = cv2.dilate(shape, images.disc(12)) == 0
+    assert np.abs(whole - picture).max(axis=2)[beside].max() == 0, "nose and chin are as they were"
+    lips = found["lips"].astype(float)
+    part = lips[..., 3:] / 255
+    whole[y0:y1, x0:x1] = whole[y0:y1, x0:x1] * (1 - part) + lips[..., :3] * part
+    assert np.abs(whole - picture).max(axis=2).max() <= 25, "skin and mouth together are the drawing"
+    assert found["middle"][-1] - found["middle"][0] > 10, "the line of the closed mouth slants like the mouth"
+
+
+def test_a_mouth_at_the_edge_of_a_face_gets_no_skin():
+    """In a profile the painted skin would spill over the background."""
+    picture = np.full((450, 700, 3), (90, 120, 60), np.uint8)
+    cv2.rectangle(picture, (0, 0), (300, 450), (150, 190, 235), -1)
+    cv2.ellipse(picture, (290, 200), (40, 24), 0, 0, 360, (30, 20, 60), -1, cv2.LINE_AA)
+    assert mouth.take(picture, 285, 200, 70, 50) is None
+
+
+def test_a_line_beside_a_mouth_is_not_part_of_it():
+    picture = np.full((450, 700, 3), (150, 190, 235), np.uint8)
+    cv2.ellipse(picture, (300, 200), (40, 20), 0, 0, 360, (30, 20, 60), -1, cv2.LINE_AA)
+    cv2.line(picture, (349, 120), (349, 280), (20, 20, 30), 4)
+    found = mouth.take(picture, 300, 200, 80, 40)
+    x0, y0 = found["box"][:2]
+    assert found["skin"][200 - y0, 347 - x0:351 - x0, 3].max() <= 30 and found["skin"][200 - y0, 300 - x0, 3] == 255
+
+
+def test_a_round_mouth_closes_to_a_level_line():
+    picture = np.full((450, 700, 3), (150, 190, 235), np.uint8)
+    cv2.ellipse(picture, (300, 200), (16, 28), 25, 0, 360, (30, 20, 60), -1, cv2.LINE_AA)
+    middle = mouth.take(picture, 300, 200, 36, 56)["middle"]
+    assert max(middle) - min(middle) < 3
+
+
+def test_no_mouth_no_patch():
+    picture = np.full((300, 400, 3), 180, np.uint8)
+    assert mouth.take(picture, 200, 150, 60, 40) is None
+
+
+def test_the_art_names_the_mouths_that_can_close(tmp_path):
+    picture = scene(1000, 562)
+    laughing(picture, 600, 260)
+    figure = Figure(who="ann", box=(450, 200, 750, 800), motion="talk", mouth={"x": 600, "y": 463, "w": 78, "h": 92})
+    build(tmp_path, picture, [figure], lambda part, box: np.full(part.shape[:2], 90, np.uint8))
+    named = files.read_json(tmp_path / "n_1/about.json")["mouths"]["ann"]
+    assert set(named) == {"skin", "lips", "line", "box", "middle"}
+    assert images.read(tmp_path / "n_1" / named["skin"], cv2.IMREAD_UNCHANGED).shape[2] == 4 and (tmp_path / "n_1" / named["lips"]).exists()
 
 
 def test_score_knows_a_good_cut_from_a_vague_one():

@@ -53,6 +53,7 @@ def approve(line: Line, glossary: list[Term], voice: str, speed: float = 1.0, pi
 def speakable(text: str, glossary: list[Term]) -> str:
     """Lettering as a person would say it: no capitals for loudness, no stars, no quotes, hesitation as a sound."""
     say = re.sub(r"\*[^*]*\*|[“”\"«»„~_#]", " ", text).replace("…", "...").replace("’", "'")
+    say = re.sub(r"^[\s.,]+", "", say)                      # dots before a line are a pause, and the voice makes a sound of them
     letters = [c for c in say if c.isalpha()]
     if sum(c.isupper() for c in letters) > 0.75 * len(letters) and len(letters) > 4:
         say = re.sub(r"(^\W*|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), say.lower())

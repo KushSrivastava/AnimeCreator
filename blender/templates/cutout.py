@@ -53,15 +53,15 @@ class Figure:
         self.thing = common.mesh(layer["id"], np.zeros((len(grid), 3)), faces, common.material(layer["id"], load(layer["png"])), uv,
                                  layer["depth"])
         common.layer_objects[layer["id"]] = self.thing
-        self.drawn = (face.DrawnMouth(common, layer["id"], self.mouth, layer["depth"])
-                      if self.mouth and self.mouth.get("drawn") == "closed" else None)
+        kind = None if not self.mouth else face.PaintedMouth if "skin" in self.mouth else face.DrawnMouth if self.mouth.get("drawn") == "closed" else None
+        self.drawn = kind and kind(common, layer["id"], self.mouth, layer["depth"])
         steps = wish.get("cadence", common.cadence)
         common.channel(lambda t: self.pose(common.on_twos(t, steps)), self.show, "scene")
 
     def _grid(self):
         """A grid that is finer around the mouth and the eyes, without the empty parts of the picture."""
-        def lines(low, high, count, parts):
-            found = list(np.linspace(low, high, count))
+        def lines(low, high, count, parts, more=()):
+            found = [*np.linspace(low, high, count), *more]
             for at, size in parts:
                 found += list(np.linspace(at - size, at + size, 25))
             found = np.unique(np.round([v for v in found if low <= v <= high], 2))
@@ -72,7 +72,7 @@ class Figure:
         rim = self.common.rim(self.layer)
         columns = lines(self.x0 - rim[0], self.x1 + rim[2], count, [(p["x"], p["w"]) for p in features])
         rows = lines(self.y0 - rim[1], self.y1 + rim[3], min(150, max(24, round(count * self.height / wide))),
-                     [(p["y"], p["h"] * 1.1) for p in features])
+                     [(p["y"], p["h"] * 1.1) for p in features], [row for p in features for row in face.rows(p)])
         x, y = np.meshgrid(columns, rows)
         points = np.stack([x.ravel(), y.ravel()], 1)
         uv = np.stack([(points[:, 0] - self.x0) / wide, 1 - (points[:, 1] - self.y0) / self.height], 1)
@@ -114,9 +114,9 @@ class Figure:
     def bend(self, rest: np.ndarray, pose: tuple) -> np.ndarray:
         lungs, lean, roll, turn, nod, mouth, eyes, lag, t, *now = pose
         p = rest.astype(float).copy()
-        if self.mouth:
+        if self.mouth and "skin" not in self.mouth:
             if self.mouth.get("drawn") != "closed":
-                p[:, 1] += face.squeeze(rest, self.mouth, mouth, -0.2)
+                p[:, 1] += face.squeeze(rest, self.mouth, mouth, face.LIP, below=face.CHIN)
             elif mouth > 0:                                     # the chin gives way to the opening mouth
                 below = soft(0, self.mouth["h"], rest[:, 1] - self.mouth["y"]) * (1 - soft(1, 3, (rest[:, 1] - self.mouth["y"]) / self.mouth["h"]))
                 beside = 1 - soft(0.4, 1.2, np.abs(rest[:, 0] - self.mouth["x"]) / self.mouth["w"])

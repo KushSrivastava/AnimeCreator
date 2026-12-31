@@ -90,9 +90,9 @@ def score(alpha: np.ndarray, box: list, points: list = (), chest: tuple | None =
     return round(sharp * (sum(inside) / len(inside) if inside else 0.9), 3)
 
 
-def bleed(colour: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+def bleed(colour: np.ndarray, alpha: np.ndarray, least: float = 0.03) -> np.ndarray:
     """Carry the colours of the edge outwards, so that no black or white shows when the picture is resized."""
-    solid = (alpha > 0.03).astype(np.float32)
+    solid = (alpha > least).astype(np.float32)
     spread, weight = colour * solid[..., None], solid.copy()
     for size in (2, 6, 18, 60):
         blurred, amount = cv2.GaussianBlur(spread, (0, 0), size), cv2.GaussianBlur(weight, (0, 0), size)

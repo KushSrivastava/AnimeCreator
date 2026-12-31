@@ -21,3 +21,5 @@ Listed with licences, sources and checksums in `models/manifest.json`. They are 
 ## Separate programs
 
 Blender (GPL) and FFmpeg (GPL build) are run as separate programs and are not shipped here.
+
+The voice engine and the program that listens live in their own Python, `tools/voice`. Kokoro's text-to-sound step uses phonemizer and eSpeak NG (both GPL), so the app never imports them: it starts `voice_worker.py` and `listen_worker.py` as separate programs and talks to them through files. They are installed by `setup.ps1` and are not shipped here.

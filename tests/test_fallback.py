@@ -8,6 +8,7 @@ import pytest
 
 from animecreator import ROOT, jobs
 from animecreator.animate import blender, fallback
+from animecreator.art import mouth
 from animecreator.errors import AppError
 from animecreator.schema import CameraKey, Layer, Shot, ShotArt
 from pictures import centre, landscape, load, save, sticker
@@ -159,6 +160,61 @@ def test_a_closed_eye_is_its_upper_lash_line(tmp_path, tier):
     middle = seen[240:330, 470:490]
     dark, white = (middle.max(axis=2) < 130).sum(axis=0).mean(), (middle.min(axis=2) > 235).sum(axis=0).mean()
     assert 5 <= dark <= 12 and white <= 1.5, (dark, white)
+
+
+@pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
+def test_nose_and_chin_stay_when_a_wide_open_mouth_closes(tmp_path, tier):
+    """The chin of a laughing face is close under its mouth. Stretched, its line looked like a beard."""
+    face = np.dstack([np.full((300, 300, 3), SKIN, np.uint8), np.full((300, 300), 255, np.uint8)])
+    cv2.ellipse(face, (150, 150), (40, 40), 0, 0, 360, (40, 20, 90, 255), -1, cv2.LINE_AA)
+    for y in (90, 216):                                 # nose and chin
+        cv2.rectangle(face, (90, y), (210, y + 5), (20, 20, 30, 255), -1)
+    who = Layer(id="who", png=save(tmp_path / "who.png", face), depth=0, box=(450, 200, 750, 500), role="cast")
+    cast = {"who": {"breath": 0, "sway": 0, "mouth": [[0, "closed"]], "points": {"mouth": {"x": 600, "y": 350, "w": 80, "h": 80, "drawn": "open"}}}}
+    work = shot(seconds=1 / 24, camera=[CameraKey(x=600, y=337.5, w=1200)], params={"cast": cast})
+    if tier == "c":
+        fallback.render(work, art(tmp_path, who, depth=0), tmp_path / "a.mp4", True)
+        seen = frames(tmp_path / "a.mp4", tmp_path / "a")[0]
+    else:
+        blender.render(blender.plan(work, art(tmp_path, who, depth=0), draft=True), tmp_path / "b")
+        seen = look(tmp_path / "b/00001.png")
+    size = seen.shape[1] / 1200
+    dark = (seen[:, round(595 * size):round(605 * size)].max(axis=2) < 150).mean(axis=1) > 0.5
+    ends = np.flatnonzero(np.diff(np.r_[0, dark, 0].astype(int))).reshape(-1, 2) / size - 200         # rows of the face: nose, closed mouth, chin
+    ends = ends[(ends[:, 0] > 5) & (ends[:, 1] < 295)]
+    assert len(ends) == 3, ends
+    nose, mouth, chin = ends
+    assert np.abs(nose - (90, 96)).max() <= 5 and np.abs(chin - (216, 222)).max() <= 5 and mouth[1] - mouth[0] <= 14, ends
+
+
+@pytest.mark.parametrize("tier", ["c", pytest.param("b", marks=pytest.mark.blender)])
+def test_a_mouth_with_skin_under_it_closes_to_a_line(tmp_path, tier):
+    """No step beside the mouth and nothing stretched: only the line of the lips is left."""
+    face = np.dstack([np.full((300, 300, 3), SKIN, np.uint8), np.full((300, 300), 255, np.uint8)])
+    cv2.ellipse(face, (150, 150), (50, 34), 20, 0, 360, (90, 40, 190, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(face, (150, 150), (50, 34), 20, 0, 360, (20, 20, 30, 255), 5, cv2.LINE_AA)
+    found = mouth.take(face[..., :3], 150, 150, 96, 72)
+    x0, y0, x1, y1 = found["box"]
+    known = {"skin": str(save(tmp_path / "skin.png", found["skin"])), "lips": str(save(tmp_path / "lips.png", found["lips"])),
+             "line": str(save(tmp_path / "line.png", found["line"])),
+             "box": [x0 + 450, y0 + 200, x1 + 450, y1 + 200], "middle": [v + 200 for v in found["middle"]]}
+    who = Layer(id="who", png=save(tmp_path / "who.png", face), depth=0, box=(450, 200, 750, 500), role="cast")
+    cast = {"who": {"breath": 0, "sway": 0, "mouth": [[0, "open"], [1 / 24, "half"], [2 / 24, "closed"]], "cadence": 1,
+                    "points": {"mouth": {"x": 600, "y": 350, "w": 96, "h": 72, "drawn": "open", **known}}}}
+    work = shot(seconds=3 / 24, cadence=1, camera=[CameraKey(x=600, y=337.5, w=1200)], params={"cast": cast})
+    if tier == "c":
+        fallback.render(work, art(tmp_path, who, depth=0), tmp_path / "a.mp4", True)
+        seen = frames(tmp_path / "a.mp4", tmp_path / "a")
+    else:
+        blender.render(blender.plan(work, art(tmp_path, who, depth=0), draft=True), tmp_path / "b")
+        seen = [look(tmp_path / f"b/0000{n}.png") for n in (1, 2, 3)]
+    size = seen[0].shape[1] / 1200
+    inside = [np.abs(f[round(220 * size):round(480 * size), round(470 * size):round(730 * size)].astype(int) - SKIN).max(axis=2) > 40 for f in seen]
+    high = [part.sum(axis=0).max() / size for part in inside]
+    assert high[0] > 60 and 28 < high[1] < 52 and 2 <= high[2] <= 14, high
+    ys, xs = np.nonzero(inside[2])
+    assert (inside[2].any(axis=0)[xs.min():xs.max() + 1]).all(), "no dots"
+    assert np.ptp(xs) / size > 60 and ys[xs > np.quantile(xs, 0.8)].mean() - ys[xs < np.quantile(xs, 0.2)].mean() > 8 * size, "a slanting line as wide as the mouth"
 
 
 def test_a_small_lamp_does_not_light_the_whole_picture(tmp_path):
