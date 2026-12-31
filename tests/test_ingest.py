@@ -1,5 +1,7 @@
 """From a file or folder of pages to a project with numbered pages."""
 import io
+import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -137,3 +139,14 @@ def test_the_same_source_is_the_same_project_and_others_never_share_a_folder(tmp
     assert first.folder == again.folder != other.folder
     assert again.settings["title"] == "My film", "what was set before stays"
     assert projects.load(first.id).settings == again.settings
+
+@pytest.mark.e2e
+def test_sixty_pages_need_no_more_memory_than_a_few(tmp_path):
+    """Pages are handled one at a time. The import runs in its own process, so that its highest memory use can be read."""
+    page = synth.page("ltr_grid", "en", 1)[0].resize((1600, 2272))
+    page.save(tmp_path / "long.pdf", save_all=True, append_images=[page] * 59)
+    code = ("import sys, psutil; from pathlib import Path; from animecreator import ingest, projects;"
+            "ingest.run(projects.create(Path(sys.argv[1]), 'own')); print(psutil.Process().memory_info().peak_wset // 2**20)")
+    done = subprocess.run([sys.executable, "-c", code, str(tmp_path / "long.pdf")], capture_output=True, text=True, timeout=110)
+    assert done.returncode == 0, done.stderr
+    assert int(done.stdout) < 600

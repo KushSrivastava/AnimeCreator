@@ -180,7 +180,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** PDF, image folder and CBZ give the same pages; files sort as 1, 2, 10; a missing `rights` is refused; a truncated PDF gives `page_unreadable` with the page number; a CBZ entry named `../x.png` is not written outside the project; a 60-page PDF keeps memory under 600 MB; strip, right-to-left and left-to-right are told apart on synthetic pages.
 
-### - [ ] Task 11: Models on demand
+### - [x] Task 11: Models on demand
 
 **Files:** `models.py`, `models/manifest.json`, `worker.py`; test `test_models.py`
 
@@ -188,7 +188,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** a wrong checksum deletes the file and gives a clear error; a stopped download continues; a manifest entry with a licence outside `Apache-2.0, MIT, BSD, CC0, CC-BY` fails; no internet gives `offline` and names the missing file.
 
-### - [ ] Task 12: Panels and reading order
+### - [x] Task 12: Panels and reading order
 
 **Files:** `read/panels.py`, `read/order.py`; test `test_panels.py`
 

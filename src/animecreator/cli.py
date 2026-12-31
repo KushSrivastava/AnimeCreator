@@ -15,7 +15,8 @@ HELP = """AnimeCreator {version}
 def _test(args: list[str]) -> int:
     group = args.pop(0) if args and args[0] in SLOW else None
     marks = group or " and ".join(f"not {name}" for name in SLOW)
-    return subprocess.call([sys.executable, "-m", "pytest", "-m", marks, *args], cwd=ROOT)
+    speed = [] if group else ["-n", "4", "--dist", "loadfile"]      # slow tests use one heavy program at a time anyway
+    return subprocess.call([sys.executable, "-m", "pytest", "-m", marks, *speed, *args], cwd=ROOT)
 
 
 COMMANDS = {"test": _test}

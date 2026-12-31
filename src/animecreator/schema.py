@@ -122,3 +122,44 @@ class Settings(Strict):
     music: bool
     end_card: float = Field(ge=0, le=15)
     skip_pages: list[int] = []
+
+class Page(Strict):
+    id: str = Id
+    file: str
+    number: int
+    name: str
+    width: int
+    height: int
+
+
+class Panel(Strict):
+    id: str = Id
+    page: str
+    bbox: tuple[int, int, int, int]
+    order: int                                          # in the whole comic
+    borderless: bool = False
+
+
+class TextItem(Strict):
+    """One piece of lettering. `kind` and `speaker` come from rules first, then from a reader, and a person has the last word."""
+    id: str = Id
+    page: str
+    panel: str
+    bbox: tuple[int, int, int, int]
+    kind: Literal["speech", "thought", "narration", "sfx", "sign"]
+    order: int
+    source_text: str
+    source_lang: Literal["ja", "ko", "zh", "en"]
+    confidence: float
+    lines: list[tuple[int, int, int, int]] = []
+    bubble: tuple[int, int, int, int] | None = None
+    speaker: str = ""
+    sure: bool = True                                   # false: a person should look at it
+
+
+class Read(Strict):
+    """`read.json`"""
+    direction: Literal["rtl", "ltr", "strip"]
+    pages: list[Page]
+    panels: list[Panel]
+    texts: list[TextItem]
