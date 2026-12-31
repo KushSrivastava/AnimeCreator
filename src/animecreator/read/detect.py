@@ -40,16 +40,17 @@ class Detector:
         """Text areas of a page (BGR). A long strip is looked at in overlapping windows, because the model sees a square."""
         high, wide = page.shape[:2]
         window = high if high <= 2.4 * wide else round(1.5 * wide)
-        found, top = [], 0
+        found, pieces, top = [], [], 0
         while True:
             top = max(0, min(top, high - window))
             for label, (x0, y0, x1, y1), score in self._look(page[top:top + window]):
                 cut = y0 < 4 and top > 0 or y1 > window - 4 and top + window < high      # the next window shows all of it
-                if not cut and x1 - x0 > 3 and y1 - y0 > 3:
-                    found.append((label, (x0, y0 + top, x1, y1 + top), score))
+                if x1 - x0 > 3 and y1 - y0 > 3:
+                    (pieces if cut else found).append((label, (x0, y0 + top, x1, y1 + top), score))
             if top + window >= high:
                 break
             top += round(window * 0.7)
+        found += _joined(found, pieces)
         bubbles = _best([f for f in found if f[0] == BUBBLE])
         areas = []
         for label, box, score in _best([f for f in found if f[0] != BUBBLE]):
@@ -69,3 +70,19 @@ def _best(found: list[tuple]) -> list[tuple]:
         if all(share(item[1], other[1]) < 0.6 and share(other[1], item[1]) < 0.6 for other in kept):
             kept.append(item)
     return kept
+
+
+def _joined(whole: list[tuple], pieces: list[tuple]) -> list[tuple]:
+    """Balloons that no window shows as a whole, because they are taller than what two windows share. Their pieces overlap."""
+    made = []
+    for label, box, score in sorted(pieces, key=lambda p: p[1][1]):
+        if any(kind == label and share(box, other) > 0.6 for kind, other, _ in whole):
+            continue
+        for i, (kind, (x0, y0, x1, y1), sure) in enumerate(made):
+            across = min(x1, box[2]) - max(x0, box[0])
+            if kind == label and across > 0.6 * min(x1 - x0, box[2] - box[0]) and box[1] < y1 and box[3] > y0:
+                made[i] = (label, (min(x0, box[0]), min(y0, box[1]), max(x1, box[2]), max(y1, box[3])), max(sure, score))
+                break
+        else:
+            made.append((label, box, score))
+    return made

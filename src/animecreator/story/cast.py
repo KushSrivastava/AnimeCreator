@@ -8,9 +8,11 @@ from animecreator.errors import AppError
 from animecreator.readers import base
 from animecreator.schema import Card, PanelNote, Person, Story, Term, TextNote
 from animecreator.stages import Stage, Waiting
+from animecreator.story import glossary
 
 VOICED = ("speech", "thought", "narration")
 NARRATOR, SOMEONE = "narrator", "someone"
+OWN = "t_own_"                                          # so begin the ids of lettering that a person added. No reader is asked about it
 # Which voices fit whom, the best first: name, speed, pitch.
 VOICES = {
     ("female", "child"): [("af_bella", 1.03, 1.10), ("af_sky", 1.0, 1.12), ("af_jessica", 1.0, 1.1)],
@@ -67,7 +69,8 @@ def _ask(project, read: dict, reader) -> tuple[Story, list[str]]:
         task = f"story-{start // reader.pages_at_once + 1}"
         context = {"panels": [{"number": p["order"] + 1, "id": p["id"], "page": p["page"], "size": [p["bbox"][2] - p["bbox"][0], p["bbox"][3] - p["bbox"][1]]}
                               for p in read["panels"] if p["page"] in ids],
-                   "texts": [{key: t[key] for key in ("id", "panel", "kind", "source_text", "source_lang")} for t in read["texts"] if t["page"] in ids]}
+                   "texts": [{**{key: t[key] for key in ("id", "panel", "kind", "source_text", "source_lang")},
+                              **({"seconds": glossary.room(t["source_text"], t["source_lang"])} if t["source_lang"] != "en" else {})} for t in read["texts"] if t["page"] in ids and not t["id"].startswith(OWN)]}
         if reader.name != "handoff":
             context |= {"known_cast": [p.model_dump() for p in total.cast], "known_glossary": [g.model_dump() for g in total.glossary], "so_far": total.so_far}
         kept = project.folder / "ask" / f"{task}.{reader.name}.json"
@@ -149,11 +152,11 @@ def run(project) -> None:
         if note.kind == "narration":
             who = who or NARRATOR
         elif note.kind in VOICED and not who:
-            if note.speaker:
+            if note.speaker and note.speaker != SOMEONE:
                 problems.append(f"{id} is spoken by '{note.speaker}', who is not in the cast.")
             who = SOMEONE
         notes.append(note.model_copy(update={"speaker": who if note.kind in VOICED else ""}))
-        if reader and id not in told:
+        if reader and id not in told and not id.startswith(OWN):
             problems.append(f"The reader said nothing about {id} '{text['source_text']}'.")
     count = Counter(note.speaker for note in notes)
     for id, person in ((NARRATOR, Person(id=NARRATOR, name="Narrator", age="adult", gender="male")), (SOMEONE, Person(id=SOMEONE, name="Someone", age="young", gender="female"))):

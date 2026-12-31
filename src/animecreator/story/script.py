@@ -5,6 +5,7 @@ from animecreator import english, files, stages
 from animecreator.errors import AppError
 from animecreator.schema import Beat, Line, Scene, Script, Term
 from animecreator.stages import Stage, Waiting
+from animecreator.story import glossary
 from animecreator.story.cast import VOICED
 
 
@@ -33,6 +34,7 @@ def run(project) -> None:
     terms = [Term(**{key: value for key, value in term.items() if key != "id"}) for term in stages.effective(project, "glossary")["terms"]]
     texts, lines, silent, open_, problems = {t["id"]: t for t in read["texts"]}, [], [], [], []
     scenes, beats = _scenes(reading["panels"])
+    written = {id for id, change in stages._edits(project, "reading").get("texts", {}).items() if change and change.get("english")}
     for note in reading["texts"]:
         text = texts[note["id"]]
         guessed = reading["reader"] == "none" and not text.get("sure", True) and any(c.isalpha() for c in text["source_text"])
@@ -63,6 +65,9 @@ def run(project) -> None:
         if wrong:
             open_.append(f"{note['id']} '{words}' does not use the name '{wrong[0]}' from the glossary")
             continue
+        if note["id"] not in written:                   # what a person wrote stays as it is
+            words, about = glossary.fit(note["id"], text["source_text"], text["source_lang"], words)
+            problems += [about] if about else []
         lines.append(Line(id=f"l_{note['id'][2:]}", text_ids=[note["id"]], beat=f"b_{text['panel']}", speaker=note["speaker"], source_text=text["source_text"],
                           source_lang=text["source_lang"], text_en=words, emotion=note["emotion"], cut=note.get("cut", False)))
     if open_:
