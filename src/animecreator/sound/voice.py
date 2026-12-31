@@ -123,6 +123,19 @@ def _mouth(sound: np.ndarray) -> list:
     return [s for s in states if s[0] < end] + [[end, "closed"]]
 
 
+def lips(sound: np.ndarray, fps: int = 24) -> list[list[float]]:
+    """For each frame, how far the mouth is open and how wide it is, both 0 to 1. Dark sounds (o, u) make it round, bright ones (i, s) wide."""
+    size = RATE // fps
+    whole = np.pad(sound, (0, -len(sound) % size)).reshape(-1, size)
+    level = np.sqrt((whole ** 2).mean(axis=1))
+    power = np.abs(np.fft.rfft(whole * np.hanning(size), axis=1)) ** 2
+    middle = (power @ np.fft.rfftfreq(size, 1 / RATE)) / np.maximum(power.sum(axis=1), 1e-9)
+    open_ = np.clip((level / max(0.02, np.percentile(level, 90)) - 0.12) / 0.88, 0, 1)
+    wide = np.clip((middle - 500) / 1500, 0, 1)
+    open_[-1] = 0
+    return [[round(float(a), 2), round(float(b), 2)] for a, b in zip(open_, wide)]
+
+
 def _about(id: str, wav: Path) -> VoiceFile:
     sound = read(wav)[0]
     return VoiceFile(id, wav, round(len(sound) / RATE, 3), round(float(np.flatnonzero(np.abs(sound) > 0.02)[0]) / RATE, 3), _mouth(sound))

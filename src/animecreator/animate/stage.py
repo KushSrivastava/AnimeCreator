@@ -7,6 +7,7 @@ from animecreator.animate import blender, clips, fallback
 from animecreator.art import layers
 from animecreator.errors import AppError
 from animecreator.schema import Planned, Shot, ShotArt
+from animecreator.sound import voice
 from animecreator.stages import Stage
 
 FPS, TRIES = 24, 2
@@ -61,8 +62,18 @@ def _here(value, folder: Path):
 
 def ready(project, shot: Planned) -> tuple[Shot, ShotArt]:
     folder = project.folder / "art" / shot.panels[0]
-    template = str(project.folder / shot.template) if shot.template.endswith(".py") else shot.template      # a scene of the project's own
-    return Shot(id=shot.id, seconds=shot.seconds, template=template, camera=shot.camera, cadence=shot.cadence, params=_here(shot.params, folder), seed=shot.seed), layers.load(folder)
+    template, params = shot.template, _here(shot.params, folder)
+    if template.endswith(".py"):                                        # a scene of the project's own
+        template, params = str(project.folder / template), {**params, "talk": _talk(project, shot)}
+    return Shot(id=shot.id, seconds=shot.seconds, template=template, camera=shot.camera, cadence=shot.cadence, params=params, seed=shot.seed), layers.load(folder)
+
+
+def _talk(project, shot: Planned) -> list:
+    """Who speaks, from which second, and how the lips move in each frame: [[speaker, at, [[open, wide], ...]], ...]"""
+    if not shot.lines:
+        return []
+    voices, speakers = {line["id"]: line for line in project.read("voice")["lines"]}, {line["id"]: line["speaker"] for line in stages.effective(project, "script")["lines"]}
+    return [[speakers[line.id], line.at, voice.lips(voice.read(project.folder / voices[line.id]["wav"])[0], FPS)] for line in shot.lines]
 
 
 def _stamp(shot: Shot, art: ShotArt, tier: str, draft: bool) -> str:
@@ -153,4 +164,4 @@ def check(project) -> list[str]:
     return problems
 
 
-STAGE = Stage("animate", 1, inputs=("shots.yaml", "art", "scenes"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, blender.FIGURES, *SIMPLER))
+STAGE = Stage("animate", 1, inputs=("shots.yaml", "art", "scenes", "voice.json", "audio/voice"), outputs=("clips",), run=run, check=check, settings=("draft",), code=(blender.SCRIPTS, blender.FIGURES, *SIMPLER))

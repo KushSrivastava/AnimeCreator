@@ -1,6 +1,7 @@
 """Tier B: starts Blender for one shot, watches it, and starts it again where it stopped."""
 import os
 import queue
+import re
 import struct
 import subprocess
 import sys
@@ -64,8 +65,17 @@ def _pictures(value) -> list[Path]:
 
 
 def scene_files(template: str) -> list[Path]:
-    """What the picture of a shot with a scene of its own depends on: the folder of that scene, and the figures."""
-    return [Path(template).parent, FIGURES] if template.endswith(".py") else []
+    """What the picture of a shot with a scene of its own depends on: the figures, the scene, and every file beside it that its code names."""
+    if not template.endswith(".py"):
+        return []
+    beside = sorted(path for path in Path(template).parent.glob("*") if path.is_file())
+    found, todo = [], [Path(template)]
+    while todo:
+        path = todo.pop()
+        found.append(path)
+        words = set(re.findall(r"\w+", path.read_text(encoding="utf-8"))) if path.suffix == ".py" and path.exists() else set()
+        todo += [other for other in beside if other.stem in words and other not in found and other not in todo]
+    return [*sorted(found), FIGURES]
 
 
 def _stamp(job: BlenderJob) -> str:

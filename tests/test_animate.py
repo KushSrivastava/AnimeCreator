@@ -12,6 +12,7 @@ from animecreator import files, images, jobs
 from animecreator.animate import blender, clips, fallback, stage
 from animecreator.errors import AppError
 from animecreator.schema import Planned, RenderResult
+from animecreator.sound import voice
 
 
 def film(folder, count=2, **more):
@@ -99,12 +100,13 @@ def test_a_new_start_repeats_no_finished_shot(tmp_path, renderers, monkeypatch):
 def test_a_scene_of_its_own_is_found_and_its_changes_count(tmp_path, renderers, monkeypatch):
     monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
     project = film(tmp_path, 1, template="scenes/leap.py")
-    files.write_text(tmp_path / "scenes/leap.py", "one = 1")
+    files.write_text(tmp_path / "scenes/leap.py", 'import places\nhero = "hero"')
+    files.write_text(tmp_path / "scenes/places.py", "one = 1")
     files.write_text(tmp_path / "figures/people.py", "one = 1")
     stage.run(project)
     assert renderers.jobs[0].template == str(tmp_path / "scenes/leap.py"), "Blender runs somewhere else"
     stamp = blender._stamp(renderers.jobs[0])
-    for changed in ("scenes/leap.py", "scenes/hero.blend", "figures/people.py"):
+    for changed in ("scenes/hero.blend", "scenes/places.py", "figures/people.py", "scenes/leap.py"):
         renderers.calls.clear()
         stage.run(project)
         assert renderers.calls == [], "nothing changed"
@@ -115,6 +117,40 @@ def test_a_scene_of_its_own_is_found_and_its_changes_count(tmp_path, renderers, 
         stamp = blender._stamp(renderers.jobs[0])
 
 
+def test_another_scene_does_not_make_a_scene_again(tmp_path, renderers, monkeypatch):
+    monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
+    project = film(tmp_path, 1, template="scenes/leap.py")
+    files.write_text(tmp_path / "scenes/leap.py", "import places")
+    files.write_text(tmp_path / "scenes/places.py", 'stone = "wall"')
+    files.write_text(tmp_path / "scenes/wall.png", "1")
+    files.write_text(tmp_path / "scenes/city.py", "one = 1")
+    stage.run(project)
+    files.write_text(tmp_path / "scenes/city.py", "two = 2")
+    stage.run(project)
+    assert len(renderers.calls) == 1, "leap.py does not name city.py"
+    files.write_text(tmp_path / "scenes/wall.png", "2")
+    stage.run(project)
+    assert len(renderers.calls) == 2, "places.py uses the wall, and leap.py uses places.py"
+
+
+def test_a_scene_of_its_own_hears_who_speaks(tmp_path, renderers, monkeypatch):
+    """The lips in 3D follow the sound itself: one place in the list for each frame of the film."""
+    monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
+    project = film(tmp_path, 1, template="scenes/leap.py", lines=[{"id": "l_1", "at": 0.25}])
+    files.write_text(tmp_path / "scenes/leap.py", "one = 1")
+    t = np.arange(24000) / 48000
+    voice.write(tmp_path / "audio/voice/a.wav", (0.3 * np.sin(2 * np.pi * 220 * t) * (t > 0.25)).astype(np.float32))
+    files.write_json(tmp_path / "script.json", {"lines": [{"id": "l_1", "speaker": "hero"}]})
+    project.read = lambda name: {"lines": [{"id": "l_1", "wav": "audio/voice/a.wav", "seconds": 0.5}]}
+    stage.run(project)
+    (who, at, lips), = renderers.jobs[0].params["talk"]
+    assert (who, at, len(lips)) == ("hero", 0.25, 12)
+    assert max(open_ for open_, _ in lips[:5]) < 0.1 and min(open_ for open_, _ in lips[7:11]) > 0.6
+    voice.write(tmp_path / "audio/voice/a.wav", (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32))
+    stage.run(project)
+    assert len(renderers.calls) == 2, "another voice needs other lips"
+
+
 def test_figures_do_not_matter_to_a_flat_shot(tmp_path, renderers, monkeypatch):
     monkeypatch.setattr(blender, "FIGURES", tmp_path / "figures")
     project = film(tmp_path, 1)
@@ -122,6 +158,7 @@ def test_figures_do_not_matter_to_a_flat_shot(tmp_path, renderers, monkeypatch):
     files.write_text(tmp_path / "figures/people.py", "two = 2")
     stage.run(project)
     assert len(renderers.calls) == 1
+
 
 def test_only_the_named_shots(tmp_path, renderers):
     stage.run(film(tmp_path, 3), only=["sh_1_2"])
