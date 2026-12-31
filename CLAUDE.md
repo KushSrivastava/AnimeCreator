@@ -1,0 +1,34 @@
+# AnimeCreator
+
+Manga and manhwa pages in, animated English MP4 out. Local, free, keeps the original art.
+Read `PROGRESS.md` first (done, next, decisions). `SPEC.md` is the authority, `PLAN.md` the task list.
+
+## Commands
+
+    powershell -ExecutionPolicy Bypass -File setup.ps1 -Models    tools, packages, models
+    .\ac.cmd test                fast tests (under 60 s)
+    .\ac.cmd test blender        one slow group: blender, models or e2e
+    .\ac.cmd doctor              what is ready and what is missing
+
+Git, Python and FFmpeg are not on PATH. Git is `C:\Users\ASUS\VVVV\tools\git\cmd\git.exe`; Python is `.venv\Scripts\python.exe`; FFmpeg is `tools\ffmpeg\bin`.
+
+## Rules
+
+- **$0.** No paid API, card, trial or rented GPU. An unknown price counts as paid.
+- **English audio only.** Voices match `^(af|am|bf|bm)_`. Only an approved `SpokenLine` reaches the voice engine.
+- **Never read, print or commit `.env`.** The deny rules in `.claude/settings.json` cover the file tools, not every shell command, so do not get around them in a shell.
+- **Never write inside `C:\Users\ASUS\VVVV`.** Running its programs is fine.
+- **No GPL, AGPL or unlicensed code in `src/`.** Copied files go to `src/animecreator/vendor/` and into `THIRD_PARTY.md`.
+- **Never replace the comic's art.** Outside filled lettering and extended edges the pixels stay the same.
+- **No comic downloader.** `tests/fetch_pages.py` fetches one CC BY test comic and nothing else.
+- Commit small steps locally. Ask before pushing or creating a GitHub repository.
+- One heavy program at a time (8 GB of memory).
+
+## Gotchas
+
+- Blender always needs `--background --factory-startup --gpu-backend vulkan --python-exit-code 1`.
+- **Grease Pencil ruins the whole frame** in background mode on this laptop (Blender 5.3.1, both graphics backends). Draw strokes as meshes.
+- EEVEE's default of 64 samples and compressed PNG make a frame about five times slower.
+- `scene.view_settings.view_transform` must be `Standard`, or Blender changes the comic's colours.
+- `blender/` runs inside Blender's own Python and shares no code with `src/`. They talk through `job.json`.
+- On Windows a virus scanner can hold a fresh file for a moment. Use `files.write_json` and `files.replace`.

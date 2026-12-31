@@ -1,0 +1,18 @@
+# secrets
+.env
+.env.*
+!.env.example
+# tools, models and results are made again by setup.ps1 and the app
+tools/
+.venv/
+.venv-voice/
+models/files/
+models/*.onnx
+projects/
+tests/pages/
+tests/m0/build/
+.superpowers/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.blend1

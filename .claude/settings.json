@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/.env)",
+      "Edit(//**/.env)",
+      "Edit(//c/Users/ASUS/VVVV/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/fast-tests.ps1"],
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}
