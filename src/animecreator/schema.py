@@ -5,6 +5,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+EFFECTS = ("speed_lines", "impact", "flash", "shake", "rain", "snow", "embers", "dust", "smoke", "glow", "light_rays", "tint", "vignette", "smear")
+
+EFFECTS = ("speed_lines", "impact", "flash", "shake", "rain", "snow", "embers", "dust", "smoke", "glow", "light_rays", "tint",
+           "vignette", "smear")
+
+
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +55,23 @@ class Shot(Strict):
     cadence: Literal[1, 2, 3] = 2                       # characters get a new drawing on every nth frame
     params: dict[str, Any] = {}
     seed: int = 1
+
+    @model_validator(mode="after")
+    def _effects_are_known_and_safe(self):
+        effects = self.params.get("fx", [])
+        unknown = [fx.get("type") for fx in effects if fx.get("type") not in EFFECTS or not {"at", "dur"} <= fx.keys()]
+        if unknown:
+            raise ValueError(f"shot {self.id}: effect {unknown[0]} is not known or has no `at` and `dur`")
+        # Fast flashing can harm people with epilepsy. An impact frame and the flash right after it count as one.
+        bright = sorted((fx["at"], fx["at"] + fx["dur"]) for fx in effects if fx["type"] in ("flash", "impact"))
+        start, end = -1.0, -1.0
+        for at, until in bright:
+            if at > end + 0.05:
+                if at - start < 1 / 3:
+                    raise ValueError(f"shot {self.id}: two flashes start within a third of a second, at {start} and {at}")
+                start = at
+            end = max(end, until)
+        return self
 
 
 class BlenderJob(Strict):

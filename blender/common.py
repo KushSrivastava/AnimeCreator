@@ -131,39 +131,58 @@ class Common:
 
     # ---- pictures and shapes
 
-    def material(self, name: str, colour=None, png: str | None = None, alpha: float = 1.0, add: bool = False):
-        """Light of its own, never lit by the scene. Returns the material; its nodes are named colour, alpha, picture."""
+    def material(self, name: str, image=None, colour="#ffffff", alpha: float = 1.0, tinted: bool = False, add: bool = False):
+        """Light of its own, never lit by the scene. `tinted` takes colour and alpha of each point as well.
+
+        Nodes to change later: "alpha" (second input), and for pictures "look": 0 is the picture, 1 is two flat colours.
+        """
         material = bpy.data.materials.new(name)
         material.surface_render_method = "BLENDED"
         material.use_backface_culling = False
         tree = material.node_tree
         tree.nodes.clear()
         new, link = tree.nodes.new, tree.links.new
-        out, glow, clear, strength = (new(kind) for kind in ("ShaderNodeOutputMaterial", "ShaderNodeEmission",
-                                                             "ShaderNodeBsdfTransparent", "ShaderNodeMath"))
-        glow.name, strength.name, strength.operation = "colour", "alpha", "MULTIPLY"
-        strength.inputs[0].default_value, strength.inputs[1].default_value = 1.0, alpha
-        if png:
+
+        def times(a, b, name=""):
+            node = new("ShaderNodeMath")
+            node.operation, node.name = "MULTIPLY", name or "times"
+            for slot, value in zip(node.inputs, (a, b)):
+                link(value, slot) if hasattr(value, "is_output") else setattr(slot, "default_value", value)
+            return node.outputs[0]
+
+        def mix(kind, factor, a, b, name):
+            node = new("ShaderNodeMix")
+            node.data_type, node.blend_type, node.name = "RGBA", kind, name
+            for slot, value in zip((node.inputs[0], node.inputs[6], node.inputs[7]), (factor, a, b)):
+                link(value, slot) if hasattr(value, "is_output") else setattr(slot, "default_value", value)
+            return node.outputs[2]
+
+        light, cover = (*linear(colour), 1.0), 1.0
+        if image:
             picture = new("ShaderNodeTexImage")
-            picture.name, picture.extension, picture.interpolation = "picture", "MIRROR", "Linear"
-            picture.image = bpy.data.images.load(png, check_existing=True)
-            link(picture.outputs["Color"], glow.inputs["Color"])
-            link(picture.outputs["Alpha"], strength.inputs[0])
-        else:
-            glow.inputs["Color"].default_value = (*linear(colour), 1)
-        if add:                                                     # light is added to what lies behind
-            joined = new("ShaderNodeAddShader")
-            link(strength.outputs[0], glow.inputs["Strength"])
-            link(clear.outputs[0], joined.inputs[0])
-            link(glow.outputs[0], joined.inputs[1])
-        else:
-            joined = new("ShaderNodeMixShader")
-            link(strength.outputs[0], joined.inputs[0])
-            link(clear.outputs[0], joined.inputs[1])
-            link(glow.outputs[0], joined.inputs[2])
+            picture.image, picture.extension, picture.interpolation = image, "MIRROR", "Linear"
+            light, cover = picture.outputs["Color"], picture.outputs["Alpha"]
+            if not tinted:
+                grey, flat = new("ShaderNodeRGBToBW"), new("ShaderNodeValToRGB")
+                flat.name, flat.color_ramp.interpolation = "flat", "CONSTANT"
+                link(light, grey.inputs[0])
+                link(grey.outputs[0], flat.inputs[0])
+                light = mix("MIX", 0.0, light, flat.outputs[0], "look")
+        if tinted:
+            tint = new("ShaderNodeAttribute")
+            tint.attribute_name = "tint"
+            light, cover = mix("MULTIPLY", 1.0, light, tint.outputs["Color"], "tint"), times(cover, tint.outputs["Alpha"])
+        cover = times(cover, alpha, "alpha")
+
+        glow, clear, out = new("ShaderNodeEmission"), new("ShaderNodeBsdfTransparent"), new("ShaderNodeOutputMaterial")
+        link(light, glow.inputs["Color"]) if hasattr(light, "is_output") else setattr(glow.inputs["Color"], "default_value", light)
+        joined = new("ShaderNodeAddShader" if add else "ShaderNodeMixShader")
+        link(cover, glow.inputs["Strength"] if add else joined.inputs[0])
+        first = 0 if add else 1
+        link(clear.outputs[0], joined.inputs[first])
+        link(glow.outputs[0], joined.inputs[first + 1])
         link(joined.outputs[0], out.inputs["Surface"])
         return material
-
     def mesh(self, name: str, points: np.ndarray, faces: np.ndarray, material, uv: np.ndarray | None = None, depth: float = 0.0,
              parent=None):
         """An object whose points are already in world units. Its origin sits at its depth, because Blender sorts by origin."""
@@ -179,9 +198,25 @@ class Common:
             layer.uv.foreach_set("vector", np.asarray(uv, np.float32)[index].ravel())
         data.materials.append(material)
         thing = bpy.data.objects.new(name, data)
-        thing.location.z, thing.parent = z, parent
+        thing.location.z, thing.parent, thing["depth"] = z, parent, depth
         self.scene.collection.objects.link(thing)
         return thing
+
+    def reshape(self, thing, places: np.ndarray) -> None:
+        """Give the points of an object new places, in pixels of the art."""
+        x, y, _ = self.place(places[:, 0], places[:, 1], thing["depth"])
+        points = np.zeros((len(places), 3), np.float32)
+        points[:, 0], points[:, 1] = x, y
+        thing.data.vertices.foreach_set("co", points.ravel())
+        thing.data.update()
+
+    def reshape(self, thing, places: np.ndarray) -> None:
+        """Give the points of an object new places, in pixels of the art."""
+        x, y, _ = self.place(places[:, 0], places[:, 1], thing["depth"])
+        points = np.zeros((len(places), 3), np.float32)
+        points[:, 0], points[:, 1] = x, y
+        thing.data.vertices.foreach_set("co", points.ravel())
+        thing.data.update()
 
     def grid(self, box, columns: int, rows: int, margin: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Points in pixels of the art, faces and picture positions for a picture that fills the box."""
@@ -199,10 +234,90 @@ class Common:
         depth = layer["depth"] if depths is None else depths
         x, y, z = self.place(xy[:, 0], xy[:, 1], depth)
         points = np.stack([x, y, np.broadcast_to(z, x.shape)], 1)
-        thing = self.mesh(layer["id"], points, faces, self.material(layer["id"], png=layer["png"]), uv, layer["depth"])
+        thing = self.mesh(layer["id"], points, faces, self.material(layer["id"], load(layer["png"])), uv, layer["depth"])
         self.layer_objects[layer["id"]] = thing
         return thing
 
+    # ---- many small things in one mesh: rain, lines, sparks
+
+    def sprites(self, name: str, image, count: int, depth: float = 0.0, on_screen: bool = False, add: bool = False):
+        """`count` small pictures. Returns `put(places, sizes, angles, colours, depths)`.
+
+        In the scene: places and half sizes in pixels of the art. On the screen: 0 to 1 across the picture, and sizes in its widths.
+        """
+        count = max(1, int(count))
+        faces = np.arange(count * 4).reshape(-1, 4)
+        uv = np.tile([(0, 0), (1, 0), (1, 1), (0, 1)], (count, 1))
+        thing = self.mesh(name, np.zeros((count * 4, 3)), faces, self.material(name, image, tinted=True, add=add), uv, depth,
+                          self.camera if on_screen else None)
+        tint = thing.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
+        near = 0.02 * self.rest_d
+        if on_screen:
+            thing.location.z -= near
+        thing.hide_render = True
+
+        def put(places, sizes, angles=0.0, colours=(1, 1, 1, 1), depths=None):
+            turn = np.broadcast_to(np.asarray(angles, float), (count,))[:, None]
+            wanted = np.broadcast_to(np.asarray(sizes, float), (count, 2))
+            colours = np.array(np.broadcast_to(colours, (count, 4)), float)
+            # Thinner than a pixel would flicker. Such a stroke gets one pixel's width and is paler instead.
+            half = np.maximum(wanted, 0.9 / self.job["width"] * (1.0 if on_screen else self.rest_w))
+            colours[:, 3] *= (wanted / half).prod(axis=1)
+            x, y = half[:, :1] * [-1, 1, 1, -1], half[:, 1:] * [1, 1, -1, -1]
+            offset_x, offset_y = x * np.cos(turn) - y * np.sin(turn), x * np.sin(turn) + y * np.cos(turn)
+            points = np.zeros((count, 4, 3))
+            if on_screen:
+                wide = 2 * near * math.tan(FOV / 2)
+                points[..., 0] = (places[:, :1] - 0.5 + offset_x) * wide
+                points[..., 1] = -((places[:, 1:] - 0.5) / self.aspect + offset_y) * wide
+            else:
+                deep = np.broadcast_to(depth if depths is None else depths, (count,))[:, None]
+                middle_x, middle_y, z = self.place(places[:, :1], places[:, 1:], deep)
+                points[..., 0], points[..., 1] = middle_x + offset_x / UNIT, middle_y - offset_y / UNIT
+                points[..., 2] = z + depth * self.rest_d
+            thing.data.vertices.foreach_set("co", points.astype(np.float32).ravel())
+            tint.data.foreach_set("color", np.repeat(colours, 4, 0).astype(np.float32).ravel())
+            thing.data.update()
+
+        return thing, put
+
+    def window(self, effect: dict):
+        """For an effect with `at` and `dur`: how far it is at time t (0 to 1), or None while it is off."""
+        start = round(effect["at"] * self.fps)
+        length = max(1, round(effect["dur"] * self.fps))
+
+        def part(t):
+            frame = round(t * self.fps) - start
+            return frame / length if 0 <= frame < length else None
+        return part
+
+    def on_twos(self, t: float, steps: int = 2) -> float:
+        return round(t * self.fps) // steps * steps / self.fps
+
+
+_loaded: dict = {}
+
+
+def load(png: str):
+    return bpy.data.images.load(png, check_existing=True)
+
+
+def generated(name: str, make):
+    """A small picture made by code: `make(u, v)` gives its alpha, with u and v from 0 to 1. Its colour is white."""
+    if name not in _loaded:
+        u, v = np.meshgrid((np.arange(128) + 0.5) / 128, (np.arange(128) + 0.5) / 128)
+        data = np.ones((128, 128, 4), np.float32)
+        data[..., 3] = np.clip(make(u, v), 0, 1)
+        image = bpy.data.images.new(name, 128, 128, alpha=True)
+        image.pixels.foreach_set(data.ravel())
+        image.pack()
+        _loaded[name] = image
+    return _loaded[name]
+
+
+def soft(low: float, high: float, x):
+    t = np.clip((np.asarray(x, float) - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
 
 def linear(colour) -> tuple:
     """A #rrggbb colour, or three numbers from 0 to 255, as the linear light that Blender wants."""

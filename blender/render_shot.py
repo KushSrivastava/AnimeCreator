@@ -55,7 +55,8 @@ def main(job_file: str, folder: str) -> None:
     job, out = json.loads(Path(job_file).read_text(encoding="utf-8")), Path(folder)
     scene = prepare(job)
     common = Common(scene, job)
-    for name in [job["template"], *job["params"].get("also", [])]:
+    params = job["params"]
+    for name in [job["template"], *(["cutout"] if params.get("cast") else []), *(["weather", "light", "fx"] if params.get("fx") else [])]:
         template(name).build(scene, job, common)
 
     drawn = {}                                          # numbers of a frame -> the file that shows them
