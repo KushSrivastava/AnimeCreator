@@ -302,7 +302,7 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 ## M2: Reading you can trust
 
-### - [ ] Task 24: Review page
+### - [x] Task 24: Review page
 
 **Files:** `review/server.py`, `review/index.html` (starts from manga-anim's page, MIT); test `test_review.py`
 
@@ -310,19 +310,25 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Tests:** a save from an old copy of the page gets HTTP 412; edits go only to `edits/`; a request from another website is refused; approving with an untranslated line is refused and names it. In the browser: change a speaker, reload, see it kept.
 
-### - [ ] Task 25: Strips, right-to-left and hard layouts
+### - [x] Task 25: Strips, right-to-left and hard layouts
+
+> Measured: 444 of 444 drawn panels in order; a strip of 20,379 pixels lost no text and needed 0.94 GB.
 
 **Files:** `read/panels.py`, `read/order.py`, `ingest.py`; test `test_layouts.py`
 
 **Tests:** a 20,000-pixel strip is read in overlapping parts with no text lost or doubled at a join; reading order is at least 95% for each layout type; memory stays under 2.5 GB.
 
-### - [ ] Task 26: Japanese, Korean and Chinese into English
+### - [x] Task 26: Japanese, Korean and Chinese into English
+
+> Measured on the real pages: Japanese 366 of 366 letters, Korean 282 of 306 (92.2 %), no line missed. Chinese uses the same model as Japanese and was not measured: there is no test page.
 
 **Files:** `read/ocr.py`, `story/script.py`, `story/glossary.py`, `readers/prompts.py`; test `test_translate.py`
 
 **Tests (`models`):** letters read correctly on the Japanese and Korean test pages, with the real number reported; vertical text and small reading aids are handled; the glossary holds over a chapter; a line longer than its time is shortened and marked; no source letter reaches `SpokenLine`.
 
-### - [ ] Task 27: Accuracy report and second film
+### - [x] Task 27: Accuracy report and second film
+
+> Numbers in `docs/ACCURACY.md`. The Japanese episode is an English film in 720p.
 
 **Files:** `scripts/evaluate.py`, `docs/ACCURACY.md`
 
@@ -334,6 +340,8 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 ### - [ ] Task 28: One clip on each model, then **STOP**
 
+> **Not done: needs your Kaggle account.** The code is there and was tested with a stand-in only, see `docs/M3-REPORT.md`. AnimeGen-I2V is not prepared.
+
 **Files:** `animate/kaggle.py`, `kaggle/kernel.py`, `docs/M3-REPORT.md`; test `test_kaggle.py`
 
 **You do first:** a Kaggle account with a verified phone, and the key in place.
@@ -344,7 +352,9 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 **Done when:** the same panel has been animated by AnimeGen-I2V (Q4, 4 steps) and Wan 2.2 5B, with time, memory, quality and quota used, plus one Blender shot rendered there for speed. The report estimates finished minutes a week. **You see the clips and decide.**
 
-### - [ ] Task 29: Batch runner
+### - [x] Task 29: Batch runner
+
+> Tested with a stand-in for Kaggle only. Off by default.
 
 **Files:** `animate/kaggle.py`, `animate/stage.py`; test `test_kaggle_batch.py`
 
@@ -354,18 +364,22 @@ Three shots from the test comic: quiet dialogue, action hit, wide scene. Cut-out
 
 ## M4: Polish
 
-### - [ ] Task 30: Automatic retakes
+### - [x] Task 30: Automatic retakes
 
 **Files:** `check.py`, `animate/stage.py`; test `test_retakes.py`. **Tests:** each fault code leads to its cheapest fix from the skill's L1 to L7 ladder; at most two retakes; good shots are untouched.
 
 ### - [ ] Task 31: Expressive voices and better mouths
 
+> **Half done.** Pitch and loudness follow the emotion, mouths follow loudness. The second voice engine and the comparison by ear are missing: they need Kaggle and your ears.
+
 **Files:** `sound/voice.py`, `kaggle/voices.py`, `blender/templates/face.py`; test `test_expressive.py`. **Tests:** both engines read the same ten lines and are compared by word error rate and by your ear; every clip passes the English proof; mouth shapes follow loudness within one frame.
 
-### - [ ] Task 32: Vertical film
+### - [x] Task 32: Vertical film
+
+> Scenes of their own in 3D are composed for 16:9 and do not adapt.
 
 **Files:** `story/shots.py`, `art/extend.py`, `edit.py`; test `test_vertical.py`. **Tests:** 1080 x 1920; no face is cut; subtitles stay out of the lowest 20%.
 
-### - [ ] Task 33: The app's own MCP server and skill
+### - [x] Task 33: The app's own MCP server and skill
 
 **Files:** `mcp_server.py`, `.claude/skills/animecreator/SKILL.md`; test `test_mcp.py`. **Tests:** every tool answer is short and names the next step; long work returns at once and has a status call that waits; it can do nothing the command line cannot.

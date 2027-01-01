@@ -60,6 +60,11 @@ def _results(project, stage: Stage) -> str:
     return files.digest(*_outputs(project, stage))
 
 
+def _readable(project, stage: Stage) -> list:
+    """The results that a person may open and change by mistake."""
+    return [path for path in _outputs(project, stage) if path.suffix in (".json", ".yaml") and path.parent == project.folder]
+
+
 def _saved(project, name: str) -> dict:
     path = project.folder / "state" / f"{name}.json"
     return files.read_json(path) if path.exists() else {}
@@ -76,11 +81,12 @@ def _is_current(project, stage: Stage, saved: dict) -> bool:
 
 def _keep(project, stage: Stage, saved: dict) -> str:
     """A result that a person changed by hand is about to be made again. It is kept, and the person hears where such changes belong."""
-    if not saved.get("outputs") or saved["outputs"] == _results(project, stage):
+    # Only these files count: after a draft the film itself gets another name, and nobody changed anything.
+    if not saved.get("outputs") or (saved["readable"] == files.digest(*_readable(project, stage)) if "readable" in saved else saved["outputs"] == _results(project, stage)):
         return ""
     kept = []
-    for path in _outputs(project, stage):
-        if path.is_file() and path.suffix in (".json", ".yaml") and path.parent == project.folder:
+    for path in _readable(project, stage):
+        if path.is_file():
             copy = next(p for p in (path.with_name(f"{path.stem}.changed{'' if n == 1 else f'-{n}'}{path.suffix}") for n in range(1, 10000)) if not p.exists())
             shutil.copyfile(path, copy)
             kept.append(copy.name)
@@ -111,7 +117,7 @@ def run(project, name: str, force: bool = False) -> StageResult:
         status, error = "failed", AppError("unexpected", f"{name} stopped: {type(problem).__name__}: {problem}.",
                                            f"The details are in {log}.").as_dict()
     result = StageResult(status, round(time.monotonic() - start, 2), error, note)
-    _save(project, name, result, inputs=inputs, outputs=_results(project, stage))
+    _save(project, name, result, inputs=inputs, outputs=_results(project, stage), readable=files.digest(*_readable(project, stage)))
     return result
 
 

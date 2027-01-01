@@ -245,6 +245,17 @@ def test_an_answer_moves_with_its_page_to_another_question(setup, tmp_path):
     assert story(tmp_path, setup[1], {"t_1": "Hello"}, task="story-2").texts[0].speaker == "x"
 
 
+def test_a_page_that_is_now_read_the_other_way_round_gets_the_new_order(setup, tmp_path):
+    """The direction was corrected after the answer. Before, an answer's own order counts."""
+    with pytest.raises(Waiting):
+        story(tmp_path, setup[1], {"t_1": "One", "t_2": "Two", "t_3": "Three"})
+    files.write_json(tmp_path / "ask/story-1.answer.json", {"texts": [{"id": id, "kind": "speech", "speaker": "x"} for id in ("t_2", "t_1", "t_3")], "panels": [{"id": "n_1"}]})
+    assert [note.id for note in story(tmp_path, setup[1], {"t_1": "One", "t_2": "Two", "t_3": "Three"}).texts] == ["t_2", "t_1", "t_3"]
+    turned = {"t_3": "Three", "t_2": "Two", "t_1": "One"}
+    assert [note.id for note in story(tmp_path, setup[1], turned).texts] == ["t_3", "t_2", "t_1"]
+    assert [note.id for note in story(tmp_path, setup[1], turned).texts] == ["t_3", "t_2", "t_1"], "and when it is asked again"
+
+
 def test_a_key_with_a_line_break_works(monkeypatch):
     monkeypatch.setenv("SOME_TEST_KEY", KEY + "\n")
     assert base.secret("SOME_TEST_KEY") == KEY

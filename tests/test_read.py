@@ -38,6 +38,15 @@ def matched(texts: list[dict], truth: list[dict]) -> list[tuple[dict, dict | Non
 
 # ---- without models
 
+@pytest.mark.parametrize("ink, paper", [(0, 255), (255, 0)])
+def test_heavy_strokes_get_thinner_on_light_and_on_dark_paper(ink, paper):
+    strip = np.full((48, 200, 3), paper, np.uint8)
+    strip[20:30, 20:180] = ink
+    thin = ocr.thinner(strip)
+    count = lambda picture: int((picture[:, :, 0] == ink).sum())  # noqa: E731
+    assert thin.shape == strip.shape and 0.6 * count(strip) < count(thin) < count(strip)
+
+
 def test_lines_become_one_text():
     assert ocr.join(["What a won-", "derful day!"], "en") == "What a wonderful day!"
     assert ocr.join(["It is a well-", "Known fact"], "en") == "It is a well-Known fact"

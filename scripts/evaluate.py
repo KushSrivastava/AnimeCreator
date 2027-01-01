@@ -64,7 +64,7 @@ def comic(lang: str) -> None:
             read = plain(text["source_text"]) if text else ""
             hits = letters_right(read, goal)
             letters, right, missed, count, kinds = letters + len(goal), right + hits, missed + (text is None), count + 1, kinds + bool(text and text["kind"] == "speech")
-            if hits / len(goal) < 0.9:
+            if text is None or goal and hits / len(goal) < 0.9:     # a balloon with "!!" has no letters
                 wrong.append([wanted["text"], text["source_text"] if text else "(not found)"])
     keep(f"comic-{lang}", {"panels_in_order": good, "panels": panels, "letters_right": right, "letters": letters, "lines_missed": missed, "lines": count, "speech_as_speech": kinds, "extra_texts": extra, "seconds": round(seconds), "wrong": wrong})
 
@@ -91,6 +91,8 @@ def _speakers(folder: Path) -> str:
     source = Path(settings["source"])
     if source.parent.name != "ep14":
         return ""
+    if source.name != "en":
+        return "not measured: the answer was written with the truth at hand"
     truth = json.loads((ROOT / f"tests/truth/ep14-{source.name}.json").read_text(encoding="utf-8"))
     read, reading, cast = (files.read_json(folder / f"{name}.json") for name in ("read", "reading", "cast"))
     names, said = {p["id"]: p["name"].lower() for p in cast["people"]}, {t["id"]: t["speaker"] for t in reading["texts"]}
@@ -135,7 +137,8 @@ def report() -> None:
         out.append(f"| {f['film']} | {int(f['seconds'] // 60)}:{int(f['seconds'] % 60):02} | {f['shots']}, {f['lines']} | {f['language']} | {wer} | {f['offset']} ms | {f['length_off']:.2%} | {f['black']} + {f['frozen']} | {f['not_in_the_film']} | {f['speakers'] or 'no answers to compare with'} |")
     failed = [f"- {f['film']}: {problem}" for f in made for problem in f["failed"]]
     out += ["", "Checks that did not pass:", "", *(failed or ["- none"]), "", "## What these numbers do not say", "",
-            "- Six pages of one comic and drawn pages are few. A comic with another drawing style can be read worse.", "- The speakers were given by Claude Code through files. No hosted reader was tried, because that would send pages to another company.",
+            "- Letters that were read although they are not there are not counted, only those that are missing or wrong.", "- The setting for Korean lettering was chosen on the same six pages. On another comic expect less. Without it 275 of 306 letters were right.",
+            "- Six pages of one comic and drawn pages are few. A comic with another drawing style can be read worse.", "- The speakers were given by Claude Code through files, and the answers to compare with were read by Claude Code too. So that number says little about a stranger's comic. No hosted reader was tried, because that would send pages to another company.",
             "- The voices were checked by a program that listens (Whisper). Whether they sound right only a person can judge.", "- A film whose shots are scenes of their own has no comic drawing to compare with, so the art check says nothing about it.", ""]
     files.write_text(ROOT / "docs/ACCURACY.md", "\n".join(out))
     print("\n".join(out))

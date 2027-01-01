@@ -207,3 +207,16 @@ def test_a_corrected_order_sorts_the_table(project):
     files.write_json(project.folder / "read.json", {"texts": [{"id": "a", "order": 0}, {"id": "b", "order": 1}, {"id": "c", "order": 2}]})
     files.write_json(project.folder / "edits/read.json", {"texts": {"a": {"order": 1.5}}})
     assert [t["id"] for t in stages.effective(project, "read")["texts"]] == ["b", "a", "c"]
+
+
+def test_the_full_film_after_the_draft_is_no_change_by_hand(project, monkeypatch):
+    def put_together(project):
+        name = f"{project.folder.name}{'-draft' if project.settings.get('draft') else ''}"
+        files.write_text(project.folder / f"out/{name}.mp4", name)
+        files.write_json(project.folder / "edit.json", {"film": name})
+    monkeypatch.setattr(stages, "STAGES", {"edit": Stage("edit", 1, inputs=("pages.json",), settings=("draft",), outputs=("edit.json", "out/<film>.mp4"), run=put_together, check=lambda p: [])})
+    project.settings["draft"] = True
+    assert stages.run(project, "edit").status == "done"
+    project.settings["draft"] = False
+    result = stages.run(project, "edit")
+    assert result.status == "done" and not result.note and not list(project.folder.glob("*.changed*"))

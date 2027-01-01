@@ -81,6 +81,9 @@ class Handoff(base.Reader):
                 continue                                # an answer that never fitted
             same = {text["id"] for text in before["context"].get("texts", []) if now.get(text["id"]) == _asked(text)}
             order = [note.id for note in told.texts if note.id in now] + [id for id in order if id not in {note.id for note in told.texts}]
+            both = [text["id"] for text in before["context"].get("texts", []) if text["id"] in now]
+            if both != [id for id in now if id in both]:    # the pages are read the other way round since then
+                order = [id for id in now if id in both]
             fits = told.model_copy(update={"texts": [note for note in told.texts if note.id in same], "panels": [note for note in told.panels if note.id in panels]})
             stale = {text["id"] for text in before["context"].get("texts", [])} - same       # asked for with other words since
             found = _joined(found.model_copy(update={"texts": [note for note in found.texts if note.id not in stale]}), fits, order)
