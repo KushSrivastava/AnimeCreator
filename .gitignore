@@ -8,7 +8,18 @@ tools/
 .venv-voice/
 models/files/
 models/*.onnx
-projects/
+# projects are made by the app; only the code of the original film "Ember Post" is kept
+projects/*
+!projects/ember-post/
+projects/ember-post/*
+!projects/ember-post/*.py
+!projects/ember-post/STORY.md
+!projects/ember-post/edits/
+projects/ember-post/edits/*
+!projects/ember-post/edits/shots.json
+!projects/ember-post/scenes/
+projects/ember-post/scenes/*
+!projects/ember-post/scenes/*.py
 out/
 tests/pages/
 tests/m0/build/
